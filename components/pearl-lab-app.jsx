@@ -6,11 +6,9 @@ import SplashScreen from "@/components/splash-screen";
 import AuthScreen from "@/components/auth-screen";
 import Sidebar from "@/components/sidebar";
 import ChatTab from "@/components/chat-tab";
-import TaskManager from "@/components/task-manager";
 import ProfileTab from "@/components/profile-tab";
 import BottomNav from "@/components/bottom-nav";
 import AdminPanel from "@/components/admin-panel";
-import AnnouncementBanner from "@/components/announcement-banner";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { db as firestoreDb } from "@/lib/firebase";
 import { requestPermission } from "@/lib/notifications";
@@ -29,7 +27,6 @@ function AppContent() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const tabLabels = {
-    tasks: "Projects",
     chat: "Chat",
     profile: "Profile",
     admin: "Admin",
@@ -126,11 +123,8 @@ function AppContent() {
             {/* Mobile Header */}
             <header className="md:hidden flex items-center justify-between h-12 sm:h-14 px-3 sm:px-4 border-b border-outline-variant/20 bg-surface/80 backdrop-blur-sm shrink-0">
               <div className="flex items-baseline gap-1">
-                <span className="font-headline text-base font-bold tracking-tight text-brand-blue dark:text-white">
-                  Pearl
-                </span>
-                <span className="font-headline text-base font-bold tracking-tight text-brand-orange">
-                  Labs
+                <span className="font-headline text-base font-bold tracking-tight text-brand-orange dark:text-white">
+                  WAVES
                 </span>
               </div>
               <span className="text-xs sm:text-sm font-headline font-semibold text-on-surface">
@@ -139,15 +133,7 @@ function AppContent() {
             </header>
 
             {/* Content Area */}
-            <AnnouncementBanner user={user} db={firestoreDb} />
             <div className="flex-1 overflow-hidden pb-16 md:pb-0">
-              {tab === "tasks" && (
-                <TaskManager
-                  user={user}
-                  db={firestoreDb}
-                  role={effectiveRole}
-                />
-              )}
               {tab === "chat" && (
                 <ChatTab user={user} db={firestoreDb} role={effectiveRole} />
               )}

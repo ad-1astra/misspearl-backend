@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Lock,
   MessageCircle,
-  FolderKanban,
 } from "lucide-react";
 import { useTheme } from "./theme-provider";
 
@@ -25,7 +24,6 @@ export default function Sidebar({
   const hasAdminAccess = ["admin", "facilitator", "support"].includes(role);
 
   const allNavItems = [
-    { key: "tasks", label: "Projects", Icon: FolderKanban, adminOnly: false },
     { key: "chat", label: "Chat", Icon: MessageCircle, adminOnly: false },
     { key: "admin", label: "Admin", Icon: Lock, adminOnly: true },
     { key: "profile", label: "Profile", Icon: User, adminOnly: false },
@@ -47,16 +45,13 @@ export default function Sidebar({
       >
         <img
           src="/pearl-logo.png"
-          alt="Pearl Labs"
+          alt="WAVES"
           className="w-9 h-9 object-contain shrink-0"
         />
         {!collapsed && (
           <div className="flex items-baseline gap-1 min-w-0">
-            <span className="font-headline text-lg font-bold tracking-tight text-brand-blue dark:text-white">
-              Pearl
-            </span>
-            <span className="font-headline text-lg font-bold tracking-tight text-brand-orange">
-              Labs
+            <span className="font-headline text-lg font-bold tracking-tight text-brand-orange dark:text-white">
+              WAVES
             </span>
           </div>
         )}

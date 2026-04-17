@@ -1,12 +1,11 @@
 "use client";
 
-import { User, MessageCircle, FolderKanban, ShieldCheck } from "lucide-react";
+import { User, MessageCircle, ShieldCheck } from "lucide-react";
 
 export default function BottomNav({ tab, setTab, role }) {
   const isAdmin = ["admin", "facilitator", "support"].includes(role);
 
   const tabs = [
-    { key: "tasks", label: "Projects", Icon: FolderKanban },
     { key: "chat", label: "Chat", Icon: MessageCircle },
     ...(isAdmin ? [{ key: "admin", label: "Admin", Icon: ShieldCheck }] : []),
     { key: "profile", label: "Profile", Icon: User },
