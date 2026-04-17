@@ -1,0 +1,586 @@
+"use client";
+
+import { useState, useEffect, useRef, useMemo } from "react";
+import { MessageCircle } from "lucide-react";
+import {
+  collection,
+  query,
+  orderBy,
+  limitToLast,
+  onSnapshot,
+  addDoc,
+  deleteDoc,
+  updateDoc,
+  doc,
+  where,
+  serverTimestamp,
+} from "firebase/firestore";
+
+import { CHANNEL, POST_TYPES } from "./constants";
+import { ChatHeader, FilterTabs, ReplyPreview } from "./chat-header";
+import MessageBubble from "./message-bubble";
+import { StandupForm, RequestForm, TaskForm, AnnouncementForm } from "./forms";
+import { InputBar } from "./input-bar";
+import ThreadPanel from "./thread-panel";
+import { notifyNewMessage, emailTaskAssignment } from "@/lib/notifications";
+import { functions } from "@/lib/firebase";
+
+export default function ChatTab({ user, db, role = "member" }) {
+  const canPostTasks = ["admin", "facilitator", "support"].includes(role);
+
+  // Lists
+  const [projectsList, setProjectsList] = useState([]);
+  const [membersList, setMembersList] = useState([]);
+  const [avatarMap, setAvatarMap] = useState({});
+
+  // Messages
+  const [msgs, setMsgs] = useState([]);
+  const [input, setInput] = useState("");
+  const [postType, setPostType] = useState("message");
+  const [showTypeMenu, setShowTypeMenu] = useState(false);
+  const [filter, setFilter] = useState("all");
+  const isAdmin = ["admin", "facilitator", "support"].includes(role);
+  const [scope, setScope] = useState(isAdmin ? "all" : "mine");
+  const [sending, setSending] = useState(false);
+
+  // Standup fields
+  const [standupLocation, setStandupLocation] = useState("lab");
+  const [standupYesterday, setStandupYesterday] = useState("");
+  const [standupToday, setStandupToday] = useState("");
+  const [standupBlockers, setStandupBlockers] = useState("");
+  const [standupSkills, setStandupSkills] = useState("");
+
+  // Request fields
+  const [requestTitle, setRequestTitle] = useState("");
+  const [requestBody, setRequestBody] = useState("");
+
+  // Task fields
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDescription, setTaskDescription] = useState("");
+  const [taskProject, setTaskProject] = useState("");
+  const [taskAssignees, setTaskAssignees] = useState([]);
+  const [taskDueDate, setTaskDueDate] = useState("");
+
+  // Reply, reactions, thread
+  const [replyTo, setReplyTo] = useState(null);
+  const [showReactionPicker, setShowReactionPicker] = useState(null);
+  const [threadMsg, setThreadMsg] = useState(null);
+
+  // Streak
+  const [allStandups, setAllStandups] = useState([]);
+
+  // User's assigned tasks (for standup linking)
+  const [myTasks, setMyTasks] = useState([]);
+
+  const bottomRef = useRef();
+  const typeMenuRef = useRef();
+  const reactionRef = useRef();
+  const initialLoadRef = useRef(true);
+
+  // ── Listeners ──
+
+  useEffect(() => {
+    if (!db) return;
+    initialLoadRef.current = true;
+    const colRef = collection(db, "channels", CHANNEL, "messages");
+    const q = query(colRef, orderBy("ts", "asc"), limitToLast(200));
+    return onSnapshot(q, (snap) => {
+      setMsgs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+
+      // Browser notifications for new messages (skip initial load)
+      if (initialLoadRef.current) {
+        initialLoadRef.current = false;
+        return;
+      }
+      snap.docChanges().forEach((change) => {
+        if (change.type === "added") {
+          const msg = { id: change.doc.id, ...change.doc.data() };
+          notifyNewMessage(msg, user?.id);
+        }
+      });
+    });
+  }, [db]);
+
+  useEffect(() => {
+    if (!db || !canPostTasks) return;
+    return onSnapshot(collection(db, "projects"), (snap) => {
+      setProjectsList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    });
+  }, [db, canPostTasks]);
+
+  useEffect(() => {
+    if (!db || !canPostTasks) return;
+    return onSnapshot(collection(db, "users"), (snap) => {
+      // Include all users except those explicitly denied
+      setMembersList(
+        snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((u) => u.status !== "denied" && u.status !== "pending"),
+      );
+    });
+  }, [db, canPostTasks]);
+
+  useEffect(() => {
+    if (!db) return;
+    return onSnapshot(collection(db, "users"), (snap) => {
+      const map = {};
+      snap.docs.forEach((d) => {
+        const data = d.data();
+        if (data.avatar) map[d.id] = data.avatar;
+      });
+      setAvatarMap(map);
+    });
+  }, [db]);
+
+  // Derive standups from already-loaded messages (no extra query needed)
+  useEffect(() => {
+    if (!user?.id) return;
+    setAllStandups(
+      msgs
+        .filter((m) => m.uid === user.id && m.postType === "standup")
+        .sort((a, b) => {
+          const aT = a.ts?.toMillis?.() || 0;
+          const bT = b.ts?.toMillis?.() || 0;
+          return bT - aT;
+        }),
+    );
+  }, [msgs, user?.id]);
+
+  // Load tasks assigned to current user (for standup linking)
+  useEffect(() => {
+    if (!db || !user?.name) return;
+    const q = query(
+      collection(db, "tasks"),
+      where("assignedUsers", "array-contains", user.name),
+    );
+    return onSnapshot(q, (snap) => {
+      setMyTasks(
+        snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((t) => t.status !== "completed" && t.status !== "cancelled"),
+      );
+    });
+  }, [db, user?.name]);
+
+  // ── Streak ──
+
+  const { streak, postedToday } = useMemo(() => {
+    const dates = allStandups
+      .filter((s) => s.ts?.toDate)
+      .map((s) => {
+        const d = s.ts.toDate();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      });
+    const uniqueDates = [...new Set(dates)].sort().reverse();
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const posted = uniqueDates.includes(todayStr);
+    let count = 0;
+    const checkDate = new Date(today);
+    if (!posted) checkDate.setDate(checkDate.getDate() - 1);
+    for (let i = 0; i < 365; i++) {
+      const dateStr = `${checkDate.getFullYear()}-${String(checkDate.getMonth() + 1).padStart(2, "0")}-${String(checkDate.getDate()).padStart(2, "0")}`;
+      if (uniqueDates.includes(dateStr)) {
+        count++;
+        checkDate.setDate(checkDate.getDate() - 1);
+      } else break;
+    }
+    return { streak: count, postedToday: posted };
+  }, [allStandups]);
+
+  // ── Auto-scroll + outside click handlers ──
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [msgs]);
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (typeMenuRef.current && !typeMenuRef.current.contains(e.target))
+        setShowTypeMenu(false);
+      if (reactionRef.current && !reactionRef.current.contains(e.target))
+        setShowReactionPicker(null);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  // ── Send message ──
+
+  // Quill empty check: empty editor = "<p><br></p>" or just whitespace
+  const isQuillEmpty = (html) =>
+    !html ||
+    html
+      .replace(/<[^>]*>/g, "")
+      .replace(/&nbsp;/g, " ")
+      .trim() === "";
+
+  const send = async () => {
+    if (sending) return;
+    if (postType === "message" && !input.trim()) return;
+    if (postType === "standup" && isQuillEmpty(standupToday)) return;
+    if (postType === "announcement" && isQuillEmpty(input)) return;
+    if (postType === "request" && isQuillEmpty(requestBody)) return;
+    if (postType === "task" && !taskTitle.trim()) return;
+
+    setSending(true);
+    const msgData = {
+      from: user.name,
+      uid: user.id,
+      postType,
+      time: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      ts: serverTimestamp(),
+    };
+
+    if (replyTo) {
+      msgData.replyTo = {
+        id: replyTo.id,
+        from: replyTo.from,
+        uid: replyTo.uid,
+        text: replyTo.text || "",
+        postType: replyTo.postType || "message",
+        standupToday: replyTo.standupToday || "",
+        requestTitle: replyTo.requestTitle || "",
+        taskTitle: replyTo.taskTitle || "",
+      };
+    }
+
+    if (postType === "message" || postType === "announcement")
+      msgData.text = input.trim();
+    if (postType === "standup") {
+      msgData.text = `📋 Standup: ${standupToday.trim()}`;
+      msgData.standupLocation = standupLocation;
+      msgData.standupYesterday = standupYesterday.trim();
+      msgData.standupToday = standupToday.trim();
+      msgData.standupBlockers = standupBlockers.trim();
+      msgData.standupSkills = standupSkills.trim();
+    }
+    if (postType === "request") {
+      msgData.text = requestBody.trim();
+      msgData.requestTitle = requestTitle.trim();
+    }
+    if (postType === "task") {
+      msgData.text = taskDescription.trim();
+      msgData.taskTitle = taskTitle.trim();
+      msgData.taskProject = taskProject.trim() || "Lab Work";
+      msgData.taskAssignees = taskAssignees;
+      msgData.taskAssignee = taskAssignees.join(", ");
+      msgData.taskStage = "todo";
+      // Default due date: 2 days from now
+      const defaultDue = new Date();
+      defaultDue.setDate(defaultDue.getDate() + 2);
+      msgData.taskDueDate =
+        taskDueDate || defaultDue.toISOString().split("T")[0];
+    }
+
+    try {
+      const msgRef = await addDoc(
+        collection(db, "channels", CHANNEL, "messages"),
+        msgData,
+      );
+
+      // Also create a Firestore task document for task posts
+      if (postType === "task") {
+        const projName = msgData.taskProject;
+        const matchedProject = projectsList.find((p) => p.name === projName);
+        const taskDoc = await addDoc(collection(db, "tasks"), {
+          title: msgData.taskTitle,
+          description: msgData.text,
+          creator: user.name,
+          createdAt: serverTimestamp(),
+          status: "pending",
+          projectId: matchedProject?.id || "",
+          projectName: projName,
+          media: [],
+          assignedUsers: msgData.taskAssignees || [],
+          assignedTo: "",
+          assignType: msgData.taskAssignees?.length > 0 ? "user" : "none",
+          progress: [],
+          uid: user.id || "",
+          dueDate: msgData.taskDueDate || "",
+          chatMessageId: msgRef.id,
+        });
+        // Link the Firestore task back to the chat message
+        await updateDoc(doc(db, "channels", CHANNEL, "messages", msgRef.id), {
+          firestoreTaskId: taskDoc.id,
+        });
+
+        // Send email notifications to assigned users
+        if (msgData.taskAssignees?.length > 0) {
+          emailTaskAssignment({
+            taskTitle: msgData.taskTitle,
+            taskDescription: msgData.text,
+            projectName: msgData.taskProject,
+            dueDate: msgData.taskDueDate,
+            creator: user.name,
+            assignedUsers: msgData.taskAssignees,
+            allUsers: membersList,
+            functions,
+          }).catch((err) => console.error("Task email failed:", err));
+        }
+      }
+    } catch (err) {
+      console.error("Send failed:", err);
+    }
+
+    setInput("");
+    setReplyTo(null);
+    if (postType === "standup") {
+      setStandupYesterday("");
+      setStandupToday("");
+      setStandupBlockers("");
+      setStandupSkills("");
+    }
+    if (postType === "request") {
+      setRequestTitle("");
+      setRequestBody("");
+    }
+    if (postType === "task") {
+      setTaskTitle("");
+      setTaskDescription("");
+      setTaskProject("");
+      setTaskAssignees([]);
+      setTaskDueDate("");
+    }
+    setPostType("message");
+    setSending(false);
+  };
+
+  // ── Actions ──
+
+  const deleteMessage = async (msg) => {
+    if (!db || msg.uid !== user.id) return;
+    try {
+      // Also delete the linked task from the projects/tasks collection
+      if (msg.firestoreTaskId) {
+        await deleteDoc(doc(db, "tasks", msg.firestoreTaskId));
+      }
+      await deleteDoc(doc(db, "channels", CHANNEL, "messages", msg.id));
+    } catch (err) {
+      console.error("Delete failed:", err);
+    }
+  };
+
+  const toggleReaction = async (msgId, emoji) => {
+    if (!db) return;
+    const msg = msgs.find((m) => m.id === msgId);
+    if (!msg) return;
+    const reactions = { ...(msg.reactions || {}) };
+    const users = reactions[emoji] || [];
+    if (users.includes(user.id)) {
+      reactions[emoji] = users.filter((u) => u !== user.id);
+      if (reactions[emoji].length === 0) delete reactions[emoji];
+    } else {
+      reactions[emoji] = [...users, user.id];
+    }
+    try {
+      await updateDoc(doc(db, "channels", CHANNEL, "messages", msgId), {
+        reactions,
+      });
+    } catch (err) {
+      console.error("Reaction failed:", err);
+    }
+    setShowReactionPicker(null);
+  };
+
+  const updateTaskStage = async (msgId, newStage) => {
+    if (!db) return;
+    try {
+      await updateDoc(doc(db, "channels", CHANNEL, "messages", msgId), {
+        taskStage: newStage,
+      });
+      // Also update the linked Firestore task if it exists
+      const msg = msgs.find((m) => m.id === msgId);
+      if (msg?.firestoreTaskId) {
+        const statusMap = {
+          "in-progress": "in-progress",
+          completed: "completed",
+          cancelled: "cancelled",
+        };
+        const updates = { status: statusMap[newStage] || newStage };
+        if (newStage === "completed")
+          updates.completedAt = new Date().toISOString();
+        await updateDoc(doc(db, "tasks", msg.firestoreTaskId), updates);
+      }
+    } catch (err) {
+      console.error("Task stage update failed:", err);
+    }
+  };
+
+  // ── Derived ──
+
+  const availablePostTypes = canPostTasks
+    ? POST_TYPES
+    : POST_TYPES.filter((t) => t.key !== "task");
+  const currentType =
+    availablePostTypes.find((t) => t.key === postType) || availablePostTypes[0];
+  const filteredMsgs = useMemo(() => {
+    let result =
+      filter === "all" ? msgs : msgs.filter((m) => m.postType === filter);
+    if (scope === "mine") {
+      result = result.filter((m) => {
+        // Always show own messages
+        if (m.uid === user?.id) return true;
+        // Standups: only show mine
+        if (m.postType === "standup") return false;
+        // Tasks: show if created by me OR assigned to me
+        if (m.postType === "task") {
+          const assignees = m.taskAssignees || m.assignedUsers || [];
+          return assignees.includes(user?.name);
+        }
+        // Requests: show only mine
+        if (m.postType === "request") return false;
+        // Announcements & regular messages: always visible
+        return true;
+      });
+    }
+    return result;
+  }, [msgs, filter, scope, user?.id, user?.name]);
+
+  // ── Render ──
+
+  return (
+    <div className="flex-1 flex h-full bg-background">
+      {/* Main chat column */}
+      <div
+        className={`flex-1 flex flex-col h-full min-w-0 ${threadMsg ? "hidden sm:flex" : "flex"}`}
+      >
+        <ChatHeader streak={streak} postedToday={postedToday} />
+        <FilterTabs
+          filter={filter}
+          setFilter={setFilter}
+          msgs={msgs}
+          scope={scope}
+          setScope={setScope}
+          isAdmin={isAdmin}
+        />
+
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto px-4 md:px-5 py-4 space-y-3">
+          {filteredMsgs.length === 0 && (
+            <div className="flex flex-col items-center justify-center h-full">
+              <MessageCircle
+                size={40}
+                className="text-outline-variant/30 mb-3"
+              />
+              <p className="text-sm font-body text-secondary/50">
+                {filter === "all" ? "No messages yet" : `No ${filter}s yet`}
+              </p>
+              <p className="text-[11px] font-label text-secondary/40 mt-1">
+                {filter === "all"
+                  ? "Start the conversation"
+                  : "Switch to All to see everything"}
+              </p>
+            </div>
+          )}
+          {filteredMsgs.map((m, idx) => (
+            <MessageBubble
+              key={`msg-${m.id}-${idx}`}
+              m={m}
+              user={user}
+              avatarMap={avatarMap}
+              role={role}
+              onReply={setReplyTo}
+              onDelete={deleteMessage}
+              onReact={toggleReaction}
+              onOpenThread={setThreadMsg}
+              onUpdateTaskStage={updateTaskStage}
+              showReactionPicker={showReactionPicker}
+              setShowReactionPicker={setShowReactionPicker}
+              reactionRef={reactionRef}
+            />
+          ))}
+          <div ref={bottomRef} />
+        </div>
+
+        {/* Reply preview */}
+        {replyTo && (
+          <ReplyPreview replyTo={replyTo} onClear={() => setReplyTo(null)} />
+        )}
+
+        {/* Post type forms */}
+        {postType === "standup" && (
+          <StandupForm
+            {...{
+              standupLocation,
+              setStandupLocation,
+              standupYesterday,
+              setStandupYesterday,
+              standupToday,
+              setStandupToday,
+              standupBlockers,
+              setStandupBlockers,
+              standupSkills,
+              setStandupSkills,
+              myTasks,
+            }}
+            onCancel={() => setPostType("message")}
+          />
+        )}
+        {postType === "request" && (
+          <RequestForm
+            {...{ requestTitle, setRequestTitle, requestBody, setRequestBody }}
+            onCancel={() => setPostType("message")}
+          />
+        )}
+        {postType === "task" && (
+          <TaskForm
+            {...{
+              taskTitle,
+              setTaskTitle,
+              taskDescription,
+              setTaskDescription,
+              taskProject,
+              setTaskProject,
+              taskAssignees,
+              setTaskAssignees,
+              taskDueDate,
+              setTaskDueDate,
+              projectsList,
+              membersList,
+            }}
+            onCancel={() => setPostType("message")}
+          />
+        )}
+        {postType === "announcement" && (
+          <AnnouncementForm
+            input={input}
+            setInput={setInput}
+            onCancel={() => setPostType("message")}
+          />
+        )}
+
+        {/* Input bar */}
+        <InputBar
+          {...{
+            postType,
+            setPostType,
+            showTypeMenu,
+            setShowTypeMenu,
+            availablePostTypes,
+            currentType,
+            input,
+            setInput,
+            send,
+            sending,
+            typeMenuRef,
+          }}
+        />
+      </div>
+
+      {/* Thread panel */}
+      {threadMsg && (
+        <ThreadPanel
+          db={db}
+          user={user}
+          avatarMap={avatarMap}
+          threadMsg={threadMsg}
+          onClose={() => setThreadMsg(null)}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,222 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Manrope:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap");
+
+@layer base {
+  :root {
+    --color-background: 244 250 255;
+    --color-on-background: 17 29 35;
+    --color-surface: 255 255 255;
+    --color-on-surface: 17 29 35;
+    --color-surface-container: 227 240 248;
+    --color-surface-container-low: 233 246 253;
+    --color-surface-container-high: 221 234 242;
+    --color-surface-container-highest: 215 228 236;
+    --color-surface-dim: 207 220 228;
+    --color-primary: 0 45 91;
+    --color-on-primary: 255 255 255;
+    --color-secondary: 76 97 108;
+    --color-outline: 137 115 101;
+    --color-outline-variant: 220 193 178;
+  }
+
+  .dark {
+    --color-background: 11 22 40;
+    --color-on-background: 215 228 236;
+    --color-surface: 17 34 64;
+    --color-on-surface: 210 222 232;
+    --color-surface-container: 22 40 68;
+    --color-surface-container-low: 14 28 50;
+    --color-surface-container-high: 28 48 78;
+    --color-surface-container-highest: 36 58 88;
+    --color-surface-dim: 8 16 30;
+    --color-primary: 110 170 220;
+    --color-on-primary: 255 255 255;
+    --color-secondary: 148 168 179;
+    --color-outline: 100 120 140;
+    --color-outline-variant: 50 68 90;
+  }
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Safe area for bottom nav on notched phones */
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Prevent overscroll/bounce on mobile */
+html {
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: "Manrope", sans-serif;
+  background-color: rgb(var(--color-background));
+  color: rgb(var(--color-on-background));
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--color-outline-variant));
+  border-radius: 4px;
+}
+
+/* Prevent horizontal overflow on small screens */
+* {
+  max-width: 100%;
+}
+iframe,
+video,
+img,
+svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Extra-small screen utilities */
+@media (max-width: 359px) {
+  .xs\:text-xs {
+    font-size: 0.75rem;
+  }
+  .xs\:text-sm {
+    font-size: 0.875rem;
+  }
+  .xs\:p-2 {
+    padding: 0.5rem;
+  }
+  .xs\:p-3 {
+    padding: 0.75rem;
+  }
+  .xs\:gap-1 {
+    gap: 0.25rem;
+  }
+  .xs\:gap-2 {
+    gap: 0.5rem;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes splashFade {
+  to {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@keyframes letterReveal {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── Quill editor overrides ── */
+.quill-wrap .ql-toolbar.ql-snow {
+  border: none;
+  border-bottom: 1px solid rgb(var(--color-outline-variant) / 0.15);
+  padding: 4px 6px;
+  background: rgb(var(--color-surface-container-low) / 0.3);
+}
+.quill-wrap .ql-container.ql-snow {
+  border: none;
+  font-family: "Manrope", sans-serif;
+  font-size: 0.875rem;
+  color: rgb(var(--color-on-surface));
+}
+.quill-wrap .ql-editor {
+  padding: 8px 12px;
+  min-height: 60px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.quill-wrap .ql-editor.ql-blank::before {
+  color: rgb(var(--color-secondary) / 0.4);
+  font-style: normal;
+}
+.quill-wrap .ql-snow .ql-stroke {
+  stroke: rgb(var(--color-secondary));
+}
+.quill-wrap .ql-snow .ql-fill {
+  fill: rgb(var(--color-secondary));
+}
+.quill-wrap .ql-snow button:hover .ql-stroke,
+.quill-wrap .ql-snow button.ql-active .ql-stroke {
+  stroke: rgb(var(--color-on-surface));
+}
+.quill-wrap .ql-snow button:hover .ql-fill,
+.quill-wrap .ql-snow button.ql-active .ql-fill {
+  fill: rgb(var(--color-on-surface));
+}
+.quill-wrap .ql-snow .ql-picker-label {
+  color: rgb(var(--color-secondary));
+}
+.quill-wrap .ql-editor ol,
+.quill-wrap .ql-editor ul {
+  padding-left: 1.2em;
+}
+
+/* ── Task body rich text in message bubbles ── */
+.task-body {
+  overflow-wrap: break-word;
+  word-break: break-word;
+  overflow: hidden;
+  max-width: 100%;
+}
+.task-body p {
+  margin-bottom: 0.25em;
+}
+.task-body ol,
+.task-body ul {
+  padding-left: 1.4em;
+  margin: 0.25em 0;
+}
+.task-body ol {
+  list-style: decimal;
+}
+.task-body ul {
+  list-style: disc;
+}
+.task-body li {
+  margin-bottom: 0.1em;
+}
