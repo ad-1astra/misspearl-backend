@@ -77,6 +77,15 @@ body {
   border-radius: 4px;
 }
 
+/* Hide scrollbar while keeping scroll functionality */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
 /* Prevent horizontal overflow on small screens */
 * {
   max-width: 100%;

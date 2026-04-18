@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Home,
   User,
   Sun,
   Moon,
@@ -24,6 +25,7 @@ export default function Sidebar({
   const hasAdminAccess = ["admin", "facilitator", "support"].includes(role);
 
   const allNavItems = [
+    { key: "home", label: "Home", Icon: Home, adminOnly: false },
     { key: "chat", label: "Chat", Icon: MessageCircle, adminOnly: false },
     { key: "admin", label: "Admin", Icon: Lock, adminOnly: true },
     { key: "profile", label: "Profile", Icon: User, adminOnly: false },

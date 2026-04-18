@@ -22,7 +22,9 @@ import MessageBubble from "./message-bubble";
 import { StandupForm, RequestForm, TaskForm, AnnouncementForm } from "./forms";
 import { InputBar } from "./input-bar";
 import ThreadPanel from "./thread-panel";
+import { TypingIndicator, OnlineIndicator } from "./typing-indicator";
 import { notifyNewMessage, emailTaskAssignment } from "@/lib/notifications";
+import { setUserOnline, setUserOffline, listenToOnlineUsers, setTyping, listenToTyping } from "@/lib/presence";
 import { functions } from "@/lib/firebase";
 
 export default function ChatTab({ user, db, role = "member" }) {
@@ -71,6 +73,11 @@ export default function ChatTab({ user, db, role = "member" }) {
 
   // User's assigned tasks (for standup linking)
   const [myTasks, setMyTasks] = useState([]);
+
+  // Real-time presence and typing
+  const [onlineUsers, setOnlineUsers] = useState({});
+  const [typingUsers, setTypingUsers] = useState({});
+  const typingTimeoutRef = useRef(null);
 
   const bottomRef = useRef();
   const typeMenuRef = useRef();
@@ -205,7 +212,40 @@ export default function ChatTab({ user, db, role = "member" }) {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // ── Send message ──
+  // ── Real-time Presence & Typing ──
+
+  // Set user online on mount, offline on unmount
+  useEffect(() => {
+    if (!db || !user?.id || !user?.name) return;
+    setUserOnline(db, user.id, user.name, avatarMap[user.id] || "");
+    return () => setUserOffline(db, user.id);
+  }, [db, user?.id, user?.name, avatarMap]);
+
+  // Listen to online users
+  useEffect(() => {
+    if (!db) return;
+    return listenToOnlineUsers(db, setOnlineUsers);
+  }, [db]);
+
+  // Listen to typing indicators in this channel
+  useEffect(() => {
+    if (!db) return;
+    return listenToTyping(db, CHANNEL, setTypingUsers);
+  }, [db]);
+
+  // ── Typing handler ──
+
+  const handleTyping = (isTyping) => {
+    if (isTyping) {
+      setTyping(db, user?.id, user?.name, CHANNEL, true);
+      // Clear any existing timeout
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      // Set typing to false after 2 seconds of inactivity
+      typingTimeoutRef.current = setTimeout(() => {
+        setTyping(db, user?.id, user?.name, CHANNEL, false);
+      }, 2000);
+    }
+  };
 
   // Quill empty check: empty editor = "<p><br></p>" or just whitespace
   const isQuillEmpty = (html) =>
@@ -347,6 +387,10 @@ export default function ChatTab({ user, db, role = "member" }) {
     }
     setPostType("message");
     setSending(false);
+    
+    // Clear typing indicator
+    setTyping(db, user?.id, user?.name, CHANNEL, false);
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
   };
 
   // ── Actions ──
@@ -457,6 +501,7 @@ export default function ChatTab({ user, db, role = "member" }) {
           setScope={setScope}
           isAdmin={isAdmin}
         />
+        <OnlineIndicator onlineUsers={onlineUsers} currentUserId={user?.id} />
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto px-4 md:px-5 py-4 space-y-3">
@@ -493,6 +538,7 @@ export default function ChatTab({ user, db, role = "member" }) {
               reactionRef={reactionRef}
             />
           ))}
+          <TypingIndicator typingUsers={typingUsers} onlineUsers={onlineUsers} />
           <div ref={bottomRef} />
         </div>
 
@@ -567,6 +613,7 @@ export default function ChatTab({ user, db, role = "member" }) {
             send,
             sending,
             typeMenuRef,
+            onType: handleTyping,
           }}
         />
       </div>

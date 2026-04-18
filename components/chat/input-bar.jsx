@@ -12,7 +12,13 @@ export function InputBar({
   send,
   sending,
   typeMenuRef,
+  onType,
 }) {
+  const handleInputChange = (e) => {
+    setInput(e.target.value);
+    if (onType) onType(true);
+  };
+
   return (
     <>
       {/* Input bar */}
@@ -58,7 +64,7 @@ export function InputBar({
         {postType === "message" && (
           <input
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={handleInputChange}
             onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && send()}
             placeholder="Type a message..."
             className="flex-1 px-4 py-2.5 bg-surface-container-low border border-outline-variant/20 rounded-full text-sm font-body text-on-surface placeholder:text-secondary/50 focus:outline-none focus:ring-2 focus:ring-brand-orange/30 transition-all"

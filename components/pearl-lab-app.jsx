@@ -5,7 +5,9 @@ import ThemeProvider from "@/components/theme-provider";
 import SplashScreen from "@/components/splash-screen";
 import AuthScreen from "@/components/auth-screen";
 import Sidebar from "@/components/sidebar";
+import HomeTab from "@/components/home-tab";
 import ChatTab from "@/components/chat-tab";
+import PrivateChatTab from "@/components/chat/private-chat-tab";
 import ProfileTab from "@/components/profile-tab";
 import BottomNav from "@/components/bottom-nav";
 import AdminPanel from "@/components/admin-panel";
@@ -16,7 +18,7 @@ import { requestPermission } from "@/lib/notifications";
 function AppContent() {
   const { user, loading, logout, role, effectiveRole, userStatus } = useAuth();
   const [splash, setSplash] = useState(true);
-  const [tab, setTab] = useState("chat");
+  const [tab, setTab] = useState("home");
 
   // Request browser notification permission once user is authenticated
   useEffect(() => {
@@ -27,7 +29,9 @@ function AppContent() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const tabLabels = {
+    home: "Home",
     chat: "Chat",
+    "private-chat": "DMs",
     profile: "Profile",
     admin: "Admin",
   };
@@ -134,8 +138,14 @@ function AppContent() {
 
             {/* Content Area */}
             <div className="flex-1 overflow-hidden pb-16 md:pb-0">
+              {tab === "home" && (
+                <HomeTab user={user} onNavigateToChat={() => setTab("chat")} db={firestoreDb} />
+              )}
               {tab === "chat" && (
                 <ChatTab user={user} db={firestoreDb} role={effectiveRole} />
+              )}
+              {tab === "private-chat" && (
+                <PrivateChatTab user={user} db={firestoreDb} />
               )}
               {tab === "profile" && (
                 <ProfileTab user={user} onSignOut={logout} />

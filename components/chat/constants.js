@@ -1,9 +1,8 @@
 import {
   MessageCircle,
-  ClipboardList,
-  Megaphone,
-  HelpCircle,
-  CheckSquare,
+  Gamepad2,
+  Users,
+  Gift,
 } from "lucide-react";
 
 export const MAX_FILE_SIZE = 25 * 1024 * 1024;
@@ -43,30 +42,28 @@ export const POST_TYPES = [
     color: "text-brand-blue",
   },
   {
-    key: "standup",
-    label: "Standup",
-    Icon: ClipboardList,
+    key: "games",
+    label: "Games",
+    Icon: Gamepad2,
     color: "text-green-500",
   },
   {
-    key: "announcement",
-    label: "Announcement",
-    Icon: Megaphone,
+    key: "groups",
+    label: "Groups",
+    Icon: Users,
     color: "text-brand-orange",
   },
   {
-    key: "request",
-    label: "Request",
-    Icon: HelpCircle,
+    key: "mystery-box",
+    label: "Mystery Box",
+    Icon: Gift,
     color: "text-purple-500",
   },
-  { key: "task", label: "Task", Icon: CheckSquare, color: "text-emerald-500" },
 ];
 
 export const FILTER_TABS = [
   { key: "all", label: "All" },
-  { key: "standup", label: "Standups" },
-  { key: "announcement", label: "Announcements" },
-  { key: "request", label: "Requests" },
-  { key: "task", label: "Tasks" },
+  { key: "games", label: "Games" },
+  { key: "groups", label: "Groups" },
+  { key: "mystery-box", label: "Mystery Box" },
 ];

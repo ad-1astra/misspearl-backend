@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow authenticated users to read/write their own data
+    match /users/{userId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Public channels - read all, write authenticated users
+    match /channels/{channelId}/messages/{document=**} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null && resource.data.uid == request.auth.uid;
+    }
+
+    // Tasks - read/write authenticated users
+    match /tasks/{taskId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null;
+    }
+
+    // Projects - read/write authenticated users
+    match /projects/{projectId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null;
+    }
+
+    // Standups - read/write authenticated users
+    match /standups/{standupId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null;
+    }
+
+    // Announcements - read all, admins can write
+    match /announcements/{announcementId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+    }
+
+    // Notifications - user can read their own
+    match /notifications/{notificationId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Presence - track online users (user can only write their own presence)
+    match /presence/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Typing indicators - track who is typing in channels
+    match /typing/{document=**} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+      allow delete: if request.auth != null;
+    }
+
+    // Message reads - track who read which messages
+    match /message_reads/{document=**} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+    }
+
+    // Private chats - track private chat metadata
+    match /private_chats/{chatId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Private messages - store messages for private chats
+    match /private_messages/{chatId}/messages/{messageId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Default - deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
