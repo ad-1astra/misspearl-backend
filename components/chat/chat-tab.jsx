@@ -745,7 +745,37 @@ export default function ChatTab({ user, db, role = "member" }) {
           isAdmin={isAdmin}
         />
 
-
+        {/* Scrollable Users List - Clickable */}
+        {!privateChatUser && allUsers.length > 0 && (
+          <div className="px-4 md:px-5 py-4 border-b border-outline-variant/10 bg-surface/30 shrink-0">
+            <p className="text-xs font-label font-semibold text-secondary mb-3 uppercase tracking-wide">Tap to chat</p>
+            <div className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide">
+              {allUsers.map((u) => (
+                <button
+                  key={u.id}
+                  onClick={() => setPrivateChatUser(u)}
+                  className="flex flex-col items-center gap-2 flex-shrink-0 hover:opacity-80 transition-opacity"
+                >
+                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-white font-bold text-lg ring-2 ring-outline-variant/30 overflow-hidden">
+                    {u.avatar ? (
+                      <img
+                        src={u.avatar}
+                        alt={u.name}
+                        className="w-full h-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      u.name?.slice(0, 1).toUpperCase() || "U"
+                    )}
+                  </div>
+                  <span className="text-[10px] font-label font-semibold text-on-surface text-center truncate max-w-[70px]">
+                    {u.name || "User"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Private Chat Interface */}
         {privateChatUser ? (
