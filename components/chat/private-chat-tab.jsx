@@ -100,7 +100,7 @@ export default function PrivateChatTab({ user, db }) {
     } catch (error) {
       console.error("Error loading users:", error);
     }
-  }, [user?.id]);
+  }, [user?.id, db]);
 
   // Load private chats for current user
   useEffect(() => {
@@ -148,7 +148,7 @@ export default function PrivateChatTab({ user, db }) {
     } catch (error) {
       console.error("Error loading messages:", error);
     }
-  }, [selectedUser, user?.id]);
+  }, [selectedUser, user?.id, db]);
 
   const filteredUsers = allUsers.filter((u) =>
     (u.name || "").toLowerCase().includes(searchQuery.toLowerCase())
@@ -167,6 +167,7 @@ export default function PrivateChatTab({ user, db }) {
     const chatId = [user.id, selectedUser.id].sort().join("__");
 
     try {
+      if (!db) throw new Error("Firestore db not available");
       // Add message
       await addDoc(
         collection(db, "private_messages", chatId, "messages"),

@@ -377,6 +377,10 @@ export default function ChatTab({ user, db, role = "member" }) {
 
   const send = async () => {
     if (sending) return;
+    if (!db) {
+      console.error("Firestore not initialized");
+      return;
+    }
     if (postType === "message" && !input.trim()) return;
     if (postType === "standup" && isQuillEmpty(standupToday)) return;
     if (postType === "announcement" && isQuillEmpty(input)) return;
@@ -437,6 +441,7 @@ export default function ChatTab({ user, db, role = "member" }) {
     }
 
     try {
+      if (!db) throw new Error("Firestore db not available");
       const msgRef = await addDoc(
         collection(db, "channels", CHANNEL, "messages"),
         msgData,
@@ -516,7 +521,11 @@ export default function ChatTab({ user, db, role = "member" }) {
   // ── Actions ──
 
   const deleteMessage = async (msg) => {
-    if (!db || msg.uid !== user.id) return;
+    if (!db) {
+      console.error("Firestore not initialized");
+      return;
+    }
+    if (msg.uid !== user.id) return;
     try {
       // Also delete the linked task from the projects/tasks collection
       if (msg.firestoreTaskId) {
@@ -529,7 +538,11 @@ export default function ChatTab({ user, db, role = "member" }) {
   };
 
   const sendPrivateMessage = async (text) => {
-    if (!db || !privateChatUser || !user?.id || !text.trim()) return;
+    if (!db) {
+      console.error("Firestore not initialized");
+      return;
+    }
+    if (!privateChatUser || !user?.id || !text.trim()) return;
     
     try {
       const chatId = [user.id, privateChatUser.id].sort().join("_");
@@ -546,7 +559,10 @@ export default function ChatTab({ user, db, role = "member" }) {
   };
 
   const toggleReaction = async (msgId, emoji) => {
-    if (!db) return;
+    if (!db) {
+      console.error("Firestore not initialized");
+      return;
+    }
     const msg = msgs.find((m) => m.id === msgId);
     if (!msg) return;
     const reactions = { ...(msg.reactions || {}) };
@@ -568,7 +584,10 @@ export default function ChatTab({ user, db, role = "member" }) {
   };
 
   const updateTaskStage = async (msgId, newStage) => {
-    if (!db) return;
+    if (!db) {
+      console.error("Firestore not initialized");
+      return;
+    }
     try {
       await updateDoc(doc(db, "channels", CHANNEL, "messages", msgId), {
         taskStage: newStage,

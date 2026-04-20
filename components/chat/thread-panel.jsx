@@ -26,18 +26,23 @@ export default function ThreadPanel({
 
   useEffect(() => {
     if (!db || !threadMsg) return;
-    const colRef = collection(
-      db,
-      "channels",
-      CHANNEL,
-      "messages",
-      threadMsg.id,
-      "thread",
-    );
-    const q = query(colRef, orderBy("ts", "asc"));
-    return onSnapshot(q, (snap) => {
-      setReplies(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
+    try {
+      const colRef = collection(
+        db,
+        "channels",
+        CHANNEL,
+        "messages",
+        threadMsg.id,
+        "thread",
+      );
+      const q = query(colRef, orderBy("ts", "asc"));
+      return onSnapshot(q, (snap) => {
+        setReplies(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      });
+    } catch (err) {
+      console.error("Thread listener failed:", err, { db });
+      return () => {};
+    }
   }, [db, threadMsg?.id]);
 
   useEffect(() => {
@@ -45,9 +50,14 @@ export default function ThreadPanel({
   }, [replies]);
 
   const sendReply = async () => {
-    if (!db || !threadMsg || !input.trim() || sending) return;
+    if (!db) {
+      console.error("Firestore not initialized");
+      return;
+    }
+    if (!threadMsg || !input.trim() || sending) return;
     setSending(true);
     try {
+      if (!db) throw new Error("Firestore db not available");
       const colRef = collection(
         db,
         "channels",
