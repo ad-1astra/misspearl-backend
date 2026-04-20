@@ -753,6 +753,18 @@ export default function ChatTab({ user, db, role = "member" }) {
             {/* Private Chat Header Only */}
             <div className="px-4 md:px-5 py-3 border-b border-outline-variant/20 bg-background flex items-center justify-between">
               <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-white font-bold text-sm overflow-hidden">
+                  {privateChatUser.avatar ? (
+                    <img
+                      src={privateChatUser.avatar}
+                      alt={privateChatUser.name}
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    privateChatUser.name?.slice(0, 1).toUpperCase() || "U"
+                  )}
+                </div>
                 <div className="min-w-0">
                   <p className="font-headline font-bold text-on-surface text-sm">{privateChatUser.name}</p>
                   <p className="text-[10px] text-secondary">{onlineUsers[privateChatUser.id] ? "🟢 Active" : "🔵 Away"}</p>
@@ -764,6 +776,81 @@ export default function ChatTab({ user, db, role = "member" }) {
               >
                 Close
               </button>
+            </div>
+
+            {/* Private Messages */}
+            <div className="flex-1 overflow-y-auto px-4 md:px-5 py-4 space-y-3">
+              {privateMessages.length === 0 && (
+                <div className="flex flex-col items-center justify-center h-full">
+                  <MessageCircle
+                    size={40}
+                    className="text-outline-variant/30 mb-3"
+                  />
+                  <p className="text-sm font-body text-secondary/50">
+                    No messages yet
+                  </p>
+                  <p className="text-[11px] font-label text-secondary/40 mt-1">
+                    Start the conversation
+                  </p>
+                </div>
+              )}
+              {privateMessages.map((m) => (
+                <div key={m.id} className={`flex gap-2 ${m.uid === user?.id ? "justify-end" : "justify-start"}`}>
+                  {m.uid !== user?.id && (
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-white text-xs font-bold flex-shrink-0 overflow-hidden">
+                      {m.avatar ? (
+                        <img
+                          src={m.avatar}
+                          alt={m.from}
+                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        m.from?.slice(0, 1).toUpperCase() || "U"
+                      )}
+                    </div>
+                  )}
+                  <div className={`max-w-xs ${m.uid === user?.id ? "bg-brand-orange text-white" : "bg-surface-container text-on-surface"} rounded-lg px-3 py-2`}>
+                    <p className="text-sm font-body break-words">{m.text}</p>
+                    <p className="text-[10px] mt-1 opacity-70">{m.ts?.toDate?.().toLocaleTimeString?.() || ""}</p>
+                  </div>
+                </div>
+              ))}
+              <div ref={bottomRef} />
+            </div>
+
+            {/* Private Chat Input */}
+            <div className="px-4 md:px-5 py-3 border-t border-outline-variant/20 bg-surface/50">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      if (input.trim()) {
+                        sendPrivateMessage(input);
+                        setInput("");
+                      }
+                    }
+                  }}
+                  placeholder="Type a message..."
+                  className="flex-1 px-3 py-2 rounded-lg bg-surface-container text-on-surface placeholder-secondary/50 focus:outline-none focus:ring-2 focus:ring-brand-orange text-sm"
+                />
+                <button
+                  onClick={() => {
+                    if (input.trim()) {
+                      sendPrivateMessage(input);
+                      setInput("");
+                    }
+                  }}
+                  disabled={!input.trim()}
+                  className="px-4 py-2 rounded-lg bg-brand-orange text-white font-semibold text-sm hover:bg-orange-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Send
+                </button>
+              </div>
             </div>
           </>
         ) : (
