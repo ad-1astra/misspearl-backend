@@ -10,13 +10,12 @@ import {
   doc,
   serverTimestamp,
 } from "firebase/firestore";
-import { getAvatarColor, getInitials, getReplyPreviewText } from "./utils";
+import { getReplyPreviewText } from "./utils";
 import { CHANNEL } from "./constants";
 
 export default function ThreadPanel({
   db,
   user,
-  avatarMap = {},
   threadMsg,
   onClose,
 }) {
@@ -80,10 +79,6 @@ export default function ThreadPanel({
 
   if (!threadMsg) return null;
 
-  const avatarColor = getAvatarColor(threadMsg.from);
-  const initials = getInitials(threadMsg.from);
-  const threadAvatarUrl = avatarMap[threadMsg.uid];
-
   return (
     <div className="w-full sm:w-80 md:w-96 border-l border-outline-variant/20 flex flex-col h-full bg-surface">
       {/* Thread header */}
@@ -102,25 +97,6 @@ export default function ThreadPanel({
       {/* Original message */}
       <div className="px-4 py-3 border-b border-outline-variant/10 bg-surface-container-low/30">
         <div className="flex items-center gap-2 mb-1.5">
-          {threadAvatarUrl ? (
-            <img
-              src={threadAvatarUrl}
-              alt={threadMsg.from}
-              className="w-6 h-6 rounded-full object-cover"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div
-              className={`w-6 h-6 rounded-full ${avatarColor} flex items-center justify-center`}
-            >
-              <span className="text-[9px] font-bold text-white">
-                {initials}
-              </span>
-            </div>
-          )}
-          <span className="text-[11px] font-label font-bold text-on-surface">
-            {threadMsg.from}
-          </span>
           <span className="text-[10px] font-label text-secondary">
             {threadMsg.time}
           </span>
@@ -139,34 +115,10 @@ export default function ThreadPanel({
         )}
         {replies.map((r) => {
           const rOwn = r.uid === user.id;
-          const rColor = getAvatarColor(r.from);
-          const rInitials = getInitials(r.from);
-          const rAvatarUrl = avatarMap[r.uid];
           return (
             <div key={r.id} className="flex gap-2 items-start">
-              {rAvatarUrl ? (
-                <img
-                  src={rAvatarUrl}
-                  alt={r.from}
-                  className="w-6 h-6 rounded-full object-cover shrink-0 mt-0.5"
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <div
-                  className={`w-6 h-6 rounded-full ${rColor} flex items-center justify-center shrink-0 mt-0.5`}
-                >
-                  <span className="text-[9px] font-bold text-white">
-                    {rInitials}
-                  </span>
-                </div>
-              )}
               <div className="flex-1 min-w-0">
                 <div className="flex items-baseline gap-2">
-                  <span
-                    className={`text-[11px] font-label font-bold ${rOwn ? "text-brand-blue" : "text-on-surface"}`}
-                  >
-                    {r.from}
-                  </span>
                   <span className="text-[10px] font-label text-secondary">
                     {r.time}
                   </span>

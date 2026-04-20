@@ -61,9 +61,4 @@ export const POST_TYPES = [
   },
 ];
 
-export const FILTER_TABS = [
-  { key: "all", label: "All" },
-  { key: "games", label: "Games" },
-  { key: "groups", label: "Groups" },
-  { key: "mystery-box", label: "Mystery Box" },
-];
+export const FILTER_TABS = [];

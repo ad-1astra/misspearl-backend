@@ -41,23 +41,6 @@ export default function MessageBubble({
     <div
       className={`group flex ${own ? "justify-end" : "justify-start"} items-end gap-1.5`}
     >
-      {/* Avatar (other's messages) */}
-      {!own &&
-        (avatarUrl ? (
-          <img
-            src={avatarUrl}
-            alt={m.from}
-            className="w-7 h-7 rounded-full object-cover shrink-0 mb-0.5"
-            referrerPolicy="no-referrer"
-          />
-        ) : (
-          <div
-            className={`w-7 h-7 rounded-full ${avatarColor} flex items-center justify-center shrink-0 mb-0.5`}
-          >
-            <span className="text-[10px] font-bold text-white">{initials}</span>
-          </div>
-        ))}
-
       {/* Left-side actions (own messages) — desktop only */}
       {own && (
         <div className="hidden md:flex opacity-0 group-hover:opacity-100 self-center items-center gap-0.5 transition-all">
@@ -105,16 +88,6 @@ export default function MessageBubble({
                 : "bg-surface-container rounded-2xl rounded-bl-md text-on-surface px-4 py-2.5"
           }
         >
-          {!own && !isSpecial && (
-            <p className="text-[10px] font-label font-bold text-brand-orange mb-0.5">
-              {m.from}
-            </p>
-          )}
-          {!own && isSpecial && (
-            <p className="text-[10px] font-label font-bold text-brand-orange mb-1">
-              {m.from}
-            </p>
-          )}
 
           {/* Quoted reply */}
           {m.replyTo && (
@@ -313,14 +286,6 @@ export default function MessageBubble({
         </div>
       )}
 
-      {/* Avatar (own messages) */}
-      {own && (
-        <div
-          className={`w-7 h-7 rounded-full ${avatarColor} flex items-center justify-center shrink-0 mb-0.5`}
-        >
-          <span className="text-[10px] font-bold text-white">{initials}</span>
-        </div>
-      )}
     </div>
   );
 }

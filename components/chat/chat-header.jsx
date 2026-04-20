@@ -76,30 +76,6 @@ export function FilterTabs({
       ))}
       {/* Scope toggle */}
       <div className="ml-auto flex items-center shrink-0">
-        <div className="flex bg-surface-container-low rounded-full p-0.5 border border-outline-variant/10">
-          <button
-            onClick={() => setScope("mine")}
-            className={`px-2.5 py-1 rounded-full text-[10px] font-label font-bold transition-all ${
-              scope === "mine"
-                ? "bg-brand-blue text-white shadow-sm"
-                : "text-secondary hover:text-on-surface"
-            }`}
-          >
-            Mine
-          </button>
-          {isAdmin && (
-            <button
-              onClick={() => setScope("all")}
-              className={`px-2.5 py-1 rounded-full text-[10px] font-label font-bold transition-all ${
-                scope === "all"
-                  ? "bg-brand-blue text-white shadow-sm"
-                  : "text-secondary hover:text-on-surface"
-              }`}
-            >
-              All
-            </button>
-          )}
-        </div>
       </div>
     </div>
   );

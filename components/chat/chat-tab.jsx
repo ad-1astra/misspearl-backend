@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, X } from "lucide-react";
 import {
   collection,
   query,
@@ -17,12 +17,12 @@ import {
 } from "firebase/firestore";
 
 import { CHANNEL, POST_TYPES } from "./constants";
-import { ChatHeader, FilterTabs, ReplyPreview } from "./chat-header";
+import { FilterTabs, ReplyPreview } from "./chat-header";
 import MessageBubble from "./message-bubble";
 import { StandupForm, RequestForm, TaskForm, AnnouncementForm } from "./forms";
 import { InputBar } from "./input-bar";
 import ThreadPanel from "./thread-panel";
-import { TypingIndicator, OnlineIndicator } from "./typing-indicator";
+import { TypingIndicator } from "./typing-indicator";
 import { notifyNewMessage, emailTaskAssignment } from "@/lib/notifications";
 import { setUserOnline, setUserOffline, listenToOnlineUsers, setTyping, listenToTyping } from "@/lib/presence";
 import { functions } from "@/lib/firebase";
@@ -30,10 +30,18 @@ import { functions } from "@/lib/firebase";
 export default function ChatTab({ user, db, role = "member" }) {
   const canPostTasks = ["admin", "facilitator", "support"].includes(role);
 
+  if (!db || typeof db !== "object") {
+    return null;
+  }
+
   // Lists
   const [projectsList, setProjectsList] = useState([]);
   const [membersList, setMembersList] = useState([]);
   const [avatarMap, setAvatarMap] = useState({});
+
+  // Private chat
+  const [privateChatUser, setPrivateChatUser] = useState(null);
+  const [privateMessages, setPrivateMessages] = useState([]);
 
   // Messages
   const [msgs, setMsgs] = useState([]);
@@ -79,64 +87,171 @@ export default function ChatTab({ user, db, role = "member" }) {
   const [typingUsers, setTypingUsers] = useState({});
   const typingTimeoutRef = useRef(null);
 
+  // Tabs
+  const [selectedTab, setSelectedTab] = useState("games");
+
   const bottomRef = useRef();
   const typeMenuRef = useRef();
   const reactionRef = useRef();
   const initialLoadRef = useRef(true);
+
+  const safeOnSnapshot = (ref, onNext, onError) => {
+    try {
+      return onSnapshot(ref, onNext, onError);
+    } catch (err) {
+      console.error("Firestore onSnapshot failed:", err, { ref, db });
+      return () => {};
+    }
+  };
 
   // ── Listeners ──
 
   useEffect(() => {
     if (!db) return;
     initialLoadRef.current = true;
-    const colRef = collection(db, "channels", CHANNEL, "messages");
-    const q = query(colRef, orderBy("ts", "asc"), limitToLast(200));
-    return onSnapshot(q, (snap) => {
-      setMsgs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    try {
+      const colRef = collection(db, "channels", CHANNEL, "messages");
+      const q = query(colRef, orderBy("ts", "asc"), limitToLast(200));
+      return safeOnSnapshot(q, (snap) => {
+        setMsgs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
 
-      // Browser notifications for new messages (skip initial load)
-      if (initialLoadRef.current) {
-        initialLoadRef.current = false;
-        return;
-      }
-      snap.docChanges().forEach((change) => {
-        if (change.type === "added") {
-          const msg = { id: change.doc.id, ...change.doc.data() };
-          notifyNewMessage(msg, user?.id);
+        // Browser notifications for new messages (skip initial load)
+        if (initialLoadRef.current) {
+          initialLoadRef.current = false;
+          return;
         }
+        snap.docChanges().forEach((change) => {
+          if (change.type === "added") {
+            const msg = { id: change.doc.id, ...change.doc.data() };
+            notifyNewMessage(msg, user?.id);
+          }
+        });
       });
-    });
+    } catch (err) {
+      console.error("Chat messages listener failed:", err, { db });
+      return () => {};
+    }
   }, [db]);
 
   useEffect(() => {
     if (!db || !canPostTasks) return;
-    return onSnapshot(collection(db, "projects"), (snap) => {
-      setProjectsList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
+    try {
+      return safeOnSnapshot(collection(db, "projects"), (snap) => {
+        setProjectsList(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      });
+    } catch (err) {
+      console.error("Projects listener failed:", err, { db });
+      return () => {};
+    }
   }, [db, canPostTasks]);
 
   useEffect(() => {
     if (!db || !canPostTasks) return;
-    return onSnapshot(collection(db, "users"), (snap) => {
-      // Include all users except those explicitly denied
-      setMembersList(
-        snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((u) => u.status !== "denied" && u.status !== "pending"),
-      );
-    });
+    try {
+      return safeOnSnapshot(collection(db, "users"), (snap) => {
+        // Include all users except those explicitly denied
+        setMembersList(
+          snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .filter((u) => u.status !== "denied" && u.status !== "pending"),
+        );
+      });
+    } catch (err) {
+      console.error("Members listener failed:", err, { db });
+      return () => {};
+    }
   }, [db, canPostTasks]);
+
+  // Fetch all users for the scrollable list (not just members)
+  const [allUsers, setAllUsers] = useState([]);
+  
+  const excludedUsernames = new Set([
+    "Abdallah Ikoba",
+    "abigabajoram3",
+    "alex Jun",
+    "burgains bilbo",
+    "BUSINGYE ADRA",
+    "cedric99",
+    "ellyjazmine",
+    "Gnarl",
+    "Harrison Zoora",
+    "Horace",
+    "Hussein Ali",
+    "Kaganzi Solomon",
+    "Kaihura Elly Morris",
+    "Kateeba David",
+    "KEEDI ISAAC",
+    "Kent Mitch",
+    "Kitara Promise",
+    "Mopi",
+    "Mukisa Sammy",
+    "musabiret",
+    "MUWANGUZI PETER",
+    "nabanoba isabella",
+    "Newton",
+    "Patricia Nabikolo",
+    "Paul",
+    "Peter",
+    "Pius_Begotten",
+    "R4MS3Y",
+    "Ssemakula Stuart",
+    "Tenywa Ibrahim",
+    "tinobetty398",
+    "Winter Rhyl",
+  ]);
 
   useEffect(() => {
     if (!db) return;
-    return onSnapshot(collection(db, "users"), (snap) => {
-      const map = {};
-      snap.docs.forEach((d) => {
-        const data = d.data();
-        if (data.avatar) map[d.id] = data.avatar;
+    try {
+      return safeOnSnapshot(collection(db, "users"), (snap) => {
+        const users = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((u) => u.status !== "denied" && u.status !== "pending" && u.id !== user?.id && !excludedUsernames.has(u.name))
+          .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+        setAllUsers(users);
       });
-      setAvatarMap(map);
-    });
+    } catch (err) {
+      console.error("All-users listener failed:", err, { db });
+      return () => {};
+    }
+  }, [db, user?.id]);
+
+  // Listen to private messages with selected user
+  useEffect(() => {
+    if (!db || !privateChatUser || !user?.id) return;
+    
+    try {
+      const chatId = [user.id, privateChatUser.id].sort().join("_");
+      return safeOnSnapshot(
+        query(collection(db, "privateChats", chatId, "messages"), orderBy("ts", "asc")),
+        (snap) => {
+          setPrivateMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        },
+        (error) => {
+          console.error("Error fetching private messages:", error);
+        }
+      );
+    } catch (err) {
+      console.error("Private messages listener failed:", err, { db });
+      return () => {};
+    }
+  }, [db, privateChatUser, user?.id]);
+
+  useEffect(() => {
+    if (!db) return;
+    try {
+      return safeOnSnapshot(collection(db, "users"), (snap) => {
+        const map = {};
+        snap.docs.forEach((d) => {
+          const data = d.data();
+          if (data.avatar) map[d.id] = data.avatar;
+        });
+        setAvatarMap(map);
+      });
+    } catch (err) {
+      console.error("Avatar map listener failed:", err, { db });
+      return () => {};
+    }
   }, [db]);
 
   // Derive standups from already-loaded messages (no extra query needed)
@@ -156,17 +271,22 @@ export default function ChatTab({ user, db, role = "member" }) {
   // Load tasks assigned to current user (for standup linking)
   useEffect(() => {
     if (!db || !user?.name) return;
-    const q = query(
-      collection(db, "tasks"),
-      where("assignedUsers", "array-contains", user.name),
-    );
-    return onSnapshot(q, (snap) => {
-      setMyTasks(
-        snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((t) => t.status !== "completed" && t.status !== "cancelled"),
+    try {
+      const q = query(
+        collection(db, "tasks"),
+        where("assignedUsers", "array-contains", user.name),
       );
-    });
+      return safeOnSnapshot(q, (snap) => {
+        setMyTasks(
+          snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .filter((t) => t.status !== "completed" && t.status !== "cancelled"),
+        );
+      });
+    } catch (err) {
+      console.error("My tasks listener failed:", err, { db });
+      return () => {};
+    }
   }, [db, user?.name]);
 
   // ── Streak ──
@@ -408,6 +528,23 @@ export default function ChatTab({ user, db, role = "member" }) {
     }
   };
 
+  const sendPrivateMessage = async (text) => {
+    if (!db || !privateChatUser || !user?.id || !text.trim()) return;
+    
+    try {
+      const chatId = [user.id, privateChatUser.id].sort().join("_");
+      await addDoc(collection(db, "privateChats", chatId, "messages"), {
+        from: user.name,
+        uid: user.id,
+        avatar: user.avatar || "",
+        text: text.trim(),
+        ts: serverTimestamp(),
+      });
+    } catch (err) {
+      console.error("Private message send failed:", err);
+    }
+  };
+
   const toggleReaction = async (msgId, emoji) => {
     if (!db) return;
     const msg = msgs.find((m) => m.id === msgId);
@@ -492,7 +629,50 @@ export default function ChatTab({ user, db, role = "member" }) {
       <div
         className={`flex-1 flex flex-col h-full min-w-0 ${threadMsg ? "hidden sm:flex" : "flex"}`}
       >
-        <ChatHeader streak={streak} postedToday={postedToday} />
+        {/* Users Header */}
+        {allUsers.length > 0 && (
+          <div className="px-4 md:px-5 py-4 border-b border-outline-variant/10 bg-surface/50 shrink-0">
+            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-4">
+              {allUsers.map((u) => (
+                <div key={u.id} className="flex flex-col items-center gap-2">
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-white font-bold text-sm ring-2 ring-outline-variant/30 overflow-hidden">
+                    {u.avatar ? (
+                      <img
+                        src={u.avatar}
+                        alt={u.name}
+                        className="w-full h-full object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      u.name?.slice(0, 1).toUpperCase() || "U"
+                    )}
+                  </div>
+                  <span className="text-[10px] font-label font-semibold text-on-surface text-center truncate max-w-[60px]">
+                    {u.name || "User"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Tabs Navigation */}
+        <div className="px-4 md:px-5 py-2 border-b border-outline-variant/10 flex items-center gap-1 overflow-x-auto shrink-0 bg-surface/30 backdrop-blur-sm">
+          {["games", "groups", "mystery-box", "friends"].map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setSelectedTab(tab)}
+              className={`px-4 py-2 rounded-full text-[12px] font-label font-semibold whitespace-nowrap transition-all ${
+                selectedTab === tab
+                  ? "bg-brand-orange text-white shadow-sm"
+                  : "bg-surface-container-low text-secondary hover:bg-surface-container hover:text-on-surface"
+              }`}
+            >
+              {tab === "mystery-box" ? "Mystery Box" : tab.charAt(0).toUpperCase() + tab.slice(1)}
+            </button>
+          ))}
+        </div>
+
         <FilterTabs
           filter={filter}
           setFilter={setFilter}
@@ -501,7 +681,55 @@ export default function ChatTab({ user, db, role = "member" }) {
           setScope={setScope}
           isAdmin={isAdmin}
         />
-        <OnlineIndicator onlineUsers={onlineUsers} currentUserId={user?.id} />
+
+        {/* Scrollable Users List */}
+        {!privateChatUser && (
+          <div className="px-4 md:px-5 py-3 border-b border-outline-variant/20 bg-surface/50">
+            <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide">
+              {allUsers.map((u) => (
+                <button
+                  key={u.id}
+                  onClick={() => setPrivateChatUser(u)}
+                  className={`text-[12px] font-label font-semibold px-3 py-1.5 rounded-full transition-all ${
+                    privateChatUser?.id === u.id ? "bg-brand-orange text-white" : "bg-surface-container text-on-surface hover:bg-surface-container-high"
+                  }`}
+                >
+                  {u.name || "User"}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Private Chat Interface */}
+        {privateChatUser ? (
+          <>
+            {/* Private Chat Header Only */}
+            <div className="px-4 md:px-5 py-3 border-b border-outline-variant/20 bg-background flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0">
+                  <p className="font-headline font-bold text-on-surface text-sm">{privateChatUser.name}</p>
+                  <p className="text-[10px] text-secondary">{onlineUsers[privateChatUser.id] ? "🟢 Active" : "🔵 Away"}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setPrivateChatUser(null)}
+                className="px-3 py-1 text-sm font-semibold text-secondary hover:text-on-surface transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <FilterTabs
+              filter={filter}
+              setFilter={setFilter}
+              msgs={msgs}
+              scope={scope}
+              setScope={setScope}
+              isAdmin={isAdmin}
+            />
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto px-4 md:px-5 py-4 space-y-3">
@@ -616,6 +844,8 @@ export default function ChatTab({ user, db, role = "member" }) {
             onType: handleTyping,
           }}
         />
+          </>
+        )}
       </div>
 
       {/* Thread panel */}
@@ -623,7 +853,6 @@ export default function ChatTab({ user, db, role = "member" }) {
         <ThreadPanel
           db={db}
           user={user}
-          avatarMap={avatarMap}
           threadMsg={threadMsg}
           onClose={() => setThreadMsg(null)}
         />

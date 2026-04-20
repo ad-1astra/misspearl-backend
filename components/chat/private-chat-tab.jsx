@@ -23,7 +23,7 @@ const isValidDb = (database) => {
 
 export default function PrivateChatTab({ user, db }) {
   // Return loading state if db is not ready
-  if (!isValidDb(db)) {
+  if (!isValidDb(db) || typeof db !== "object") {
     return (
       <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800">
         <div className="text-center">
@@ -42,6 +42,41 @@ export default function PrivateChatTab({ user, db }) {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
 
+  const excludedUsernames = new Set([
+    "Abdallah Ikoba",
+    "abigabajoram3",
+    "alex Jun",
+    "burgains bilbo",
+    "BUSINGYE ADRA",
+    "cedric99",
+    "ellyjazmine",
+    "Gnarl",
+    "Harrison Zoora",
+    "Horace",
+    "Hussein Ali",
+    "Kaganzi Solomon",
+    "Kaihura Elly Morris",
+    "Kateeba David",
+    "KEEDI ISAAC",
+    "Kent Mitch",
+    "Kitara Promise",
+    "Mopi",
+    "Mukisa Sammy",
+    "musabiret",
+    "MUWANGUZI PETER",
+    "nabanoba isabella",
+    "Newton",
+    "Patricia Nabikolo",
+    "Paul",
+    "Peter",
+    "Pius_Begotten",
+    "R4MS3Y",
+    "Ssemakula Stuart",
+    "Tenywa Ibrahim",
+    "tinobetty398",
+    "Winter Rhyl",
+  ]);
+
   // Load all users
   useEffect(() => {
     if (!user?.id) return;
@@ -57,7 +92,7 @@ export default function PrivateChatTab({ user, db }) {
           .map((d) => ({ id: d.id, ...d.data() }))
           .filter(
             (u) =>
-              u.id !== user?.id && u.status !== "denied" && u.status !== "pending"
+              u.id !== user?.id && u.status !== "denied" && u.status !== "pending" && !excludedUsernames.has(u.name)
           )
           .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
         setAllUsers(users);
