@@ -56,6 +56,7 @@ import {
 import { httpsCallable } from "firebase/functions";
 import { functions } from "@/lib/firebase";
 import { emailTaskAssignment } from "@/lib/notifications";
+import { seedChatUsers } from "@/lib/seed-data";
 
 /* ── Roles & Teams config ── */
 const ROLES = [
@@ -1293,6 +1294,8 @@ function SettingsTab({ db }) {
   const [newInstitution, setNewInstitution] = useState("");
   const [newLevel, setNewLevel] = useState("");
   const [loading, setLoading] = useState(true);
+  const [seedingLoading, setSeedingLoading] = useState(false);
+  const [seedingMessage, setSeedingMessage] = useState("");
 
   useEffect(() => {
     if (!db) return;
@@ -1444,6 +1447,54 @@ function SettingsTab({ db }) {
             </p>
           )}
         </div>
+      </div>
+
+      {/* Seed Chat Users */}
+      <div className="bg-surface rounded-2xl border border-outline-variant/10 p-5 shadow-sm">
+        <div className="flex items-center gap-2 mb-4">
+          <Users size={16} className="text-brand-orange" />
+          <h3 className="font-headline text-sm font-bold text-on-surface">
+            Seed Chat Users
+          </h3>
+        </div>
+        <p className="text-[11px] font-label text-secondary mb-4">
+          Populate the chat with all Pearl Labs team members and their profile pictures.
+        </p>
+        {seedingMessage && (
+          <div className={`mb-4 p-3 rounded-lg text-[11px] font-body ${seedingMessage.includes("✓") ? "bg-green-500/10 text-green-600" : "bg-blue-500/10 text-blue-600"}`}>
+            {seedingMessage}
+          </div>
+        )}
+        <button
+          onClick={async () => {
+            try {
+              setSeedingLoading(true);
+              setSeedingMessage("Seeding users...");
+              const result = await seedChatUsers(db);
+              setSeedingMessage(`✓ Seeded ${result.seededCount} new user(s). ${result.skippedCount} already existed.`);
+              setTimeout(() => setSeedingMessage(""), 5000);
+            } catch (err) {
+              setSeedingMessage(`✗ Error: ${err.message}`);
+              console.error("Seed failed:", err);
+            } finally {
+              setSeedingLoading(false);
+            }
+          }}
+          disabled={seedingLoading || !db}
+          className="w-full px-4 py-3 bg-brand-orange text-white rounded-xl text-sm font-headline font-bold disabled:opacity-30 hover:bg-orange-600 active:scale-95 transition-all flex items-center justify-center gap-2"
+        >
+          {seedingLoading ? (
+            <>
+              <Loader2 size={14} className="animate-spin" />
+              Seeding...
+            </>
+          ) : (
+            <>
+              <UserPlus size={14} />
+              Seed All Team Members
+            </>
+          )}
+        </button>
       </div>
     </div>
   );

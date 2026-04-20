@@ -185,40 +185,8 @@ export default function ChatTab({ user, db, role = "member" }) {
   // Fetch all users for the scrollable list (not just members)
   const [allUsers, setAllUsers] = useState([]);
   
-  const excludedUsernames = new Set([
-    "Abdallah Ikoba",
-    "abigabajoram3",
-    "alex Jun",
-    "burgains bilbo",
-    "BUSINGYE ADRA",
-    "cedric99",
-    "ellyjazmine",
-    "Gnarl",
-    "Harrison Zoora",
-    "Horace",
-    "Hussein Ali",
-    "Kaganzi Solomon",
-    "Kaihura Elly Morris",
-    "Kateeba David",
-    "KEEDI ISAAC",
-    "Kent Mitch",
-    "Kitara Promise",
-    "Mopi",
-    "Mukisa Sammy",
-    "musabiret",
-    "MUWANGUZI PETER",
-    "nabanoba isabella",
-    "Newton",
-    "Patricia Nabikolo",
-    "Paul",
-    "Peter",
-    "Pius_Begotten",
-    "R4MS3Y",
-    "Ssemakula Stuart",
-    "Tenywa Ibrahim",
-    "tinobetty398",
-    "Winter Rhyl",
-  ]);
+  // Empty set - all users are now included in the chat
+  const excludedUsernames = new Set([]);
 
   useEffect(() => {
     if (!db) return;
@@ -693,13 +661,13 @@ export default function ChatTab({ user, db, role = "member" }) {
       <div
         className={`flex-1 flex flex-col h-full min-w-0 ${threadMsg ? "hidden sm:flex" : "flex"}`}
       >
-        {/* Users Header */}
+        {/* Users Header - Horizontal Scrollable */}
         {allUsers.length > 0 && (
-          <div className="px-4 md:px-5 py-4 border-b border-outline-variant/10 bg-surface/50 shrink-0">
-            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-4">
+          <div className="px-4 md:px-5 py-4 border-b border-outline-variant/10 bg-surface/50 shrink-0 overflow-x-auto">
+            <div className="flex gap-4 pb-2 min-w-min">
               {allUsers.map((u) => (
-                <div key={u.id} className="flex flex-col items-center gap-2">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-white font-bold text-sm ring-2 ring-outline-variant/30 overflow-hidden">
+                <div key={u.id} className="flex flex-col items-center gap-2 flex-shrink-0">
+                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-white font-bold text-sm ring-2 ring-outline-variant/30 overflow-hidden cursor-pointer hover:scale-110 transition-transform duration-200 shadow-md">
                     {u.avatar ? (
                       <img
                         src={u.avatar}
@@ -711,7 +679,7 @@ export default function ChatTab({ user, db, role = "member" }) {
                       u.name?.slice(0, 1).toUpperCase() || "U"
                     )}
                   </div>
-                  <span className="text-[10px] font-label font-semibold text-on-surface text-center truncate max-w-[60px]">
+                  <span className="text-[10px] font-label font-semibold text-on-surface text-center truncate max-w-[70px] whitespace-nowrap">
                     {u.name || "User"}
                   </span>
                 </div>
@@ -745,38 +713,6 @@ export default function ChatTab({ user, db, role = "member" }) {
           setScope={setScope}
           isAdmin={isAdmin}
         />
-
-        {/* Scrollable Users List for Private Chat */}
-        {!privateChatUser && allUsers.length > 0 && (
-          <div className="px-4 md:px-5 py-4 border-b border-outline-variant/20 bg-surface/50">
-            <p className="text-[11px] font-label font-semibold text-secondary mb-3">Start a conversation</p>
-            <div className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide">
-              {allUsers.map((u) => (
-                <button
-                  key={u.id}
-                  onClick={() => setPrivateChatUser(u)}
-                  className="flex flex-col items-center gap-2 flex-shrink-0 hover:opacity-80 transition-opacity"
-                >
-                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-white font-bold text-sm ring-2 ring-outline-variant/30 overflow-hidden hover:ring-brand-orange transition-all">
-                    {u.avatar ? (
-                      <img
-                        src={u.avatar}
-                        alt={u.name}
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      u.name?.slice(0, 1).toUpperCase() || "U"
-                    )}
-                  </div>
-                  <span className="text-[10px] font-label font-semibold text-on-surface text-center truncate max-w-[64px]">
-                    {u.name || "User"}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* Private Chat Interface */}
         {privateChatUser ? (

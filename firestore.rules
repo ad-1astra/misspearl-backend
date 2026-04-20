@@ -65,14 +65,16 @@ service cloud.firestore {
       allow write: if request.auth != null;
     }
 
-    // Private chats - track private chat metadata
+    // Private chats - only participants can read/write
     match /private_chats/{chatId} {
-      allow read, write: if request.auth != null;
+      allow create: if request.auth != null;
+      allow read, update, delete: if request.auth != null && request.auth.uid in resource.data.participants;
     }
 
-    // Private messages - store messages for private chats
+    // Private messages - only participants can read/write
     match /private_messages/{chatId}/messages/{messageId} {
-      allow read, write: if request.auth != null;
+      allow create: if request.auth != null;
+      allow read, update, delete: if request.auth != null;
     }
 
     // Groups

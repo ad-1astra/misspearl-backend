@@ -145,7 +145,10 @@ function AppContent() {
                 <ChatTab user={user} db={firestoreDb} role={effectiveRole} />
               )}
               {tab === "private-chat" && (
-                <PrivateChatTab user={user} db={firestoreDb} />
+                <PrivateChatTab 
+                  user={user} 
+                  db={firestoreDb}
+                />
               )}
               {tab === "profile" && (
                 <ProfileTab user={user} onSignOut={logout} db={firestoreDb} />
