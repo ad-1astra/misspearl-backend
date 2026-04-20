@@ -745,10 +745,10 @@ export default function ChatTab({ user, db, role = "member" }) {
           isAdmin={isAdmin}
         />
 
-        {/* Scrollable Users List - Clickable */}
+        {/* Scrollable Users List for Private Chat */}
         {!privateChatUser && allUsers.length > 0 && (
-          <div className="px-4 md:px-5 py-4 border-b border-outline-variant/10 bg-surface/30 shrink-0">
-            <p className="text-xs font-label font-semibold text-secondary mb-3 uppercase tracking-wide">Tap to chat</p>
+          <div className="px-4 md:px-5 py-4 border-b border-outline-variant/20 bg-surface/50">
+            <p className="text-[11px] font-label font-semibold text-secondary mb-3">Start a conversation</p>
             <div className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide">
               {allUsers.map((u) => (
                 <button
@@ -756,7 +756,7 @@ export default function ChatTab({ user, db, role = "member" }) {
                   onClick={() => setPrivateChatUser(u)}
                   className="flex flex-col items-center gap-2 flex-shrink-0 hover:opacity-80 transition-opacity"
                 >
-                  <div className="w-16 h-16 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-white font-bold text-lg ring-2 ring-outline-variant/30 overflow-hidden">
+                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-white font-bold text-sm ring-2 ring-outline-variant/30 overflow-hidden hover:ring-brand-orange transition-all">
                     {u.avatar ? (
                       <img
                         src={u.avatar}
@@ -768,7 +768,7 @@ export default function ChatTab({ user, db, role = "member" }) {
                       u.name?.slice(0, 1).toUpperCase() || "U"
                     )}
                   </div>
-                  <span className="text-[10px] font-label font-semibold text-on-surface text-center truncate max-w-[70px]">
+                  <span className="text-[10px] font-label font-semibold text-on-surface text-center truncate max-w-[64px]">
                     {u.name || "User"}
                   </span>
                 </button>
