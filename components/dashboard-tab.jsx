@@ -128,50 +128,70 @@ export default function DashboardTab({ user, db, setTab }) {
   // Load projects
   useEffect(() => {
     if (!db) return;
-    const q = query(
-      collection(db, "projects"),
-      orderBy("createdAt", "desc"),
-      limit(5),
-    );
-    return onSnapshot(q, (snap) => {
-      setProjects(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
+    try {
+      const q = query(
+        collection(db, "projects"),
+        orderBy("createdAt", "desc"),
+        limit(5),
+      );
+      return onSnapshot(q, (snap) => {
+        setProjects(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      });
+    } catch (err) {
+      console.error("Projects listener failed:", err, { db });
+      return () => {};
+    }
   }, [db]);
 
   // Load all tasks (for stats)
   useEffect(() => {
     if (!db) return;
-    const q = query(collection(db, "tasks"), orderBy("createdAt", "desc"));
-    return onSnapshot(q, (snap) => {
-      setTasks(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
+    try {
+      const q = query(collection(db, "tasks"), orderBy("createdAt", "desc"));
+      return onSnapshot(q, (snap) => {
+        setTasks(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      });
+    } catch (err) {
+      console.error("Tasks listener failed:", err, { db });
+      return () => {};
+    }
   }, [db]);
 
   // Recent chat messages
   useEffect(() => {
     if (!db) return;
-    const q = query(
-      collection(db, "channels", "lab_chat", "messages"),
-      orderBy("ts", "desc"),
-      limit(5),
-    );
-    return onSnapshot(q, (snap) => {
-      setRecentMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
+    try {
+      const q = query(
+        collection(db, "channels", "lab_chat", "messages"),
+        orderBy("ts", "desc"),
+        limit(5),
+      );
+      return onSnapshot(q, (snap) => {
+        setRecentMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      });
+    } catch (err) {
+      console.error("Messages listener failed:", err, { db });
+      return () => {};
+    }
   }, [db]);
 
   // Load user's standups (for streak calculation)
   useEffect(() => {
     if (!db || !user?.id) return;
-    const q = query(
-      collection(db, "channels", "lab_chat", "messages"),
-      where("uid", "==", user.id),
-      where("postType", "==", "standup"),
-      orderBy("ts", "desc"),
-    );
-    return onSnapshot(q, (snap) => {
-      setAllStandups(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
+    try {
+      const q = query(
+        collection(db, "channels", "lab_chat", "messages"),
+        where("uid", "==", user.id),
+        where("postType", "==", "standup"),
+        orderBy("ts", "desc"),
+      );
+      return onSnapshot(q, (snap) => {
+        setAllStandups(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      });
+    } catch (err) {
+      console.error("Standups listener failed:", err, { db });
+      return () => {};
+    }
   }, [db, user?.id]);
 
   const firstName = user?.name?.split(" ")[0] || "there";

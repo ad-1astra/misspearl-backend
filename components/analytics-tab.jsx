@@ -41,12 +41,17 @@ export default function AnalyticsTab({ user, db }) {
 
   useEffect(() => {
     if (!db) return;
-    const unsubs = [];
-    unsubs.push(onSnapshot(collection(db, 'tasks'), (s) => setTasks(s.docs.map((d) => ({ id: d.id, ...d.data() })))));
-    unsubs.push(onSnapshot(collection(db, 'standups'), (s) => setStandups(s.docs.map((d) => ({ id: d.id, ...d.data() })))));
-    unsubs.push(onSnapshot(collection(db, 'groups'), (s) => setGroups(s.docs.map((d) => ({ id: d.id, ...d.data() })))));
-    unsubs.push(onSnapshot(collection(db, 'users'), (s) => setAllUsers(s.docs.map((d) => ({ id: d.id, ...d.data() })))));
-    return () => unsubs.forEach((u) => u());
+    try {
+      const unsubs = [];
+      unsubs.push(onSnapshot(collection(db, 'tasks'), (s) => setTasks(s.docs.map((d) => ({ id: d.id, ...d.data() })))));
+      unsubs.push(onSnapshot(collection(db, 'standups'), (s) => setStandups(s.docs.map((d) => ({ id: d.id, ...d.data() })))));
+      unsubs.push(onSnapshot(collection(db, 'groups'), (s) => setGroups(s.docs.map((d) => ({ id: d.id, ...d.data() })))));
+      unsubs.push(onSnapshot(collection(db, 'users'), (s) => setAllUsers(s.docs.map((d) => ({ id: d.id, ...d.data() })))));
+      return () => unsubs.forEach((u) => u());
+    } catch (err) {
+      console.error("Analytics listeners failed:", err, { db });
+      return () => {};
+    }
   }, [db]);
 
   const toggleRole = async (uid, currentRole) => {

@@ -116,17 +116,27 @@ export default function FloatingActionButton({ user, db, setTab }) {
   // Load groups
   useEffect(() => {
     if (!db) return;
-    return onSnapshot(collection(db, 'groups'), (snap) => {
-      setGroups(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
+    try {
+      return onSnapshot(collection(db, 'groups'), (snap) => {
+        setGroups(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      });
+    } catch (err) {
+      console.error("Groups listener failed:", err, { db });
+      return () => {};
+    }
   }, [db]);
 
   // Load all users
   useEffect(() => {
     if (!db) return;
-    return onSnapshot(collection(db, 'users'), (snap) => {
-      setAllUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
+    try {
+      return onSnapshot(collection(db, 'users'), (snap) => {
+        setAllUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      });
+    } catch (err) {
+      console.error("Users listener failed:", err, { db });
+      return () => {};
+    }
   }, [db]);
 
   const handleSendNotification = async () => {

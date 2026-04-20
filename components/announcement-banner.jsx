@@ -21,26 +21,31 @@ export default function AnnouncementBanner({ user, db }) {
   useEffect(() => {
     if (!db || !user) return;
     initialLoadRef.current = true;
-    const unsub = onSnapshot(
-      query(collection(db, "announcements"), orderBy("createdAt", "desc")),
-      (snap) => {
-        const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setAnnouncements(docs);
+    try {
+      const unsub = onSnapshot(
+        query(collection(db, "announcements"), orderBy("createdAt", "desc")),
+        (snap) => {
+          const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          setAnnouncements(docs);
 
-        // Browser notification for new announcements (skip initial load)
-        if (initialLoadRef.current) {
-          initialLoadRef.current = false;
-          return;
-        }
-        snap.docChanges().forEach((change) => {
-          if (change.type === "added") {
-            const ann = { id: change.doc.id, ...change.doc.data() };
-            notifyNewAnnouncement(ann);
+          // Browser notification for new announcements (skip initial load)
+          if (initialLoadRef.current) {
+            initialLoadRef.current = false;
+            return;
           }
-        });
-      },
-    );
-    return unsub;
+          snap.docChanges().forEach((change) => {
+            if (change.type === "added") {
+              const ann = { id: change.doc.id, ...change.doc.data() };
+              notifyNewAnnouncement(ann);
+            }
+          });
+        },
+      );
+      return unsub;
+    } catch (err) {
+      console.error("Announcements listener failed:", err, { db });
+      return () => {};
+    }
   }, [db, user]);
 
   // Filter to announcements the user hasn't seen
