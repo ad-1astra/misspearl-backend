@@ -148,7 +148,7 @@ function AppContent() {
                 <PrivateChatTab user={user} db={firestoreDb} />
               )}
               {tab === "profile" && (
-                <ProfileTab user={user} onSignOut={logout} />
+                <ProfileTab user={user} onSignOut={logout} db={firestoreDb} />
               )}
               {tab === "admin" &&
                 ["admin", "facilitator", "support"].includes(effectiveRole) && (

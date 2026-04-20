@@ -474,7 +474,7 @@ function WeeklyReport({ standups, userName }) {
   );
 }
 
-export default function ProfileTab({ user, onSignOut }) {
+export default function ProfileTab({ user, onSignOut, db }) {
   const [name, setName] = useState(user.name);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -522,38 +522,53 @@ export default function ProfileTab({ user, onSignOut }) {
 
   useEffect(() => {
     if (!firestoreDb) return;
-    const q = query(
-      collection(firestoreDb, "tasks"),
-      orderBy("createdAt", "desc"),
-    );
-    return onSnapshot(q, (snap) =>
-      setTasks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-    );
-  }, []);
+    try {
+      const q = query(
+        collection(firestoreDb, "tasks"),
+        orderBy("createdAt", "desc"),
+      );
+      return onSnapshot(q, (snap) =>
+        setTasks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      );
+    } catch (err) {
+      console.error("Tasks listener failed:", err, { firestoreDb });
+      return () => {};
+    }
+  }, [firestoreDb]);
 
   useEffect(() => {
     if (!firestoreDb) return;
-    const q = query(
-      collection(firestoreDb, "projects"),
-      orderBy("createdAt", "desc"),
-    );
-    return onSnapshot(q, (snap) =>
-      setProjects(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-    );
-  }, []);
+    try {
+      const q = query(
+        collection(firestoreDb, "projects"),
+        orderBy("createdAt", "desc"),
+      );
+      return onSnapshot(q, (snap) =>
+        setProjects(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      );
+    } catch (err) {
+      console.error("Projects listener failed:", err, { firestoreDb });
+      return () => {};
+    }
+  }, [firestoreDb]);
 
   useEffect(() => {
     if (!firestoreDb || !user?.id) return;
-    const q = query(
-      collection(firestoreDb, "channels", "lab_chat", "messages"),
-      where("uid", "==", user.id),
-      where("postType", "==", "standup"),
-      orderBy("ts", "desc"),
-    );
-    return onSnapshot(q, (snap) =>
-      setAllStandups(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-    );
-  }, [user?.id]);
+    try {
+      const q = query(
+        collection(firestoreDb, "channels", "lab_chat", "messages"),
+        where("uid", "==", user.id),
+        where("postType", "==", "standup"),
+        orderBy("ts", "desc"),
+      );
+      return onSnapshot(q, (snap) =>
+        setAllStandups(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      );
+    } catch (err) {
+      console.error("Standups listener failed:", err, { firestoreDb });
+      return () => {};
+    }
+  }, [user?.id, firestoreDb]);
 
   const myTasks = tasks.filter(
     (t) => t.assignedUsers?.includes(user?.name) && t.status !== "completed",
