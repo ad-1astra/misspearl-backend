@@ -13,7 +13,6 @@ import {
 import {
   collection,
   query,
-  orderBy,
   onSnapshot,
   addDoc,
   serverTimestamp,
@@ -64,22 +63,62 @@ export default function FloatingActionButton({ user, db, setTab }) {
   // Track requests
   useEffect(() => {
     if (!db) return;
-    const q = query(collection(db, 'requests'), orderBy('ts', 'desc'), limit(50));
-    return onSnapshot(q, (snap) => setRequestCount(snap.size));
+    try {
+      const unsub = onSnapshot(
+        query(collection(db, 'requests'), limit(50)),
+        (snap) => {
+          try {
+            setRequestCount(snap.size);
+          } catch (e) {
+            console.error("Error processing requests snapshot:", e);
+          }
+        },
+        (error) => console.error("Requests listener error:", error)
+      );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from requests:", e);
+        }
+      };
+    } catch (e) {
+      console.error("Error setting up requests listener:", e);
+      return () => {};
+    }
   }, [db]);
 
   // Track today's standups
   useEffect(() => {
     if (!db) return;
-    const q = query(collection(db, 'standups'), orderBy('createdAt', 'desc'), limit(50));
-    return onSnapshot(q, (snap) => {
-      const today = new Date().toDateString();
-      const todayDocs = snap.docs
-        .map((d) => d.data())
-        .filter((s) => s.createdAt?.toDate && s.createdAt.toDate().toDateString() === today);
-      setStandupCount(todayDocs.length);
-      setStandupNames([...new Set(todayDocs.map((s) => s.userName).filter(Boolean))]);
-    });
+    try {
+      const unsub = onSnapshot(
+        query(collection(db, 'standups'), limit(50)),
+        (snap) => {
+          try {
+            const docs = snap.docs.map((d) => d.data());
+            docs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+            const today = new Date().toDateString();
+            const todayDocs = docs.filter((s) => s.createdAt?.toDate && s.createdAt.toDate().toDateString() === today);
+            setStandupCount(todayDocs.length);
+            setStandupNames([...new Set(todayDocs.map((s) => s.userName).filter(Boolean))]);
+          } catch (e) {
+            console.error("Error processing standups snapshot:", e);
+          }
+        },
+        (error) => console.error("Standups listener error:", error)
+      );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from standups:", e);
+        }
+      };
+    } catch (e) {
+      console.error("Error setting up standups listener:", e);
+      return () => {};
+    }
   }, [db]);
 
   // Load lastSeen timestamp from Firestore
@@ -96,13 +135,33 @@ export default function FloatingActionButton({ user, db, setTab }) {
   // Track notifications for this user
   useEffect(() => {
     if (!db || !user) return;
-    const q = query(collection(db, 'notifications'), orderBy('createdAt', 'desc'), limit(30));
-    return onSnapshot(q, (snap) => {
-      const all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      setNotifications(
-        all.filter((n) => n.target === 'all' || n.targetUid === user.id || n.targetGroup)
+    try {
+      const unsub = onSnapshot(
+        query(collection(db, 'notifications'), limit(30)),
+        (snap) => {
+          try {
+            const all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            all.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+            setNotifications(
+              all.filter((n) => n.target === 'all' || n.targetUid === user.id || n.targetGroup)
+            );
+          } catch (e) {
+            console.error("Error processing notifications snapshot:", e);
+          }
+        },
+        (error) => console.error("Notifications listener error:", error)
       );
-    });
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from notifications:", e);
+        }
+      };
+    } catch (e) {
+      console.error("Error setting up notifications listener:", e);
+      return () => {};
+    }
   }, [db, user]);
 
   // Mark notifications as seen when panel is opened
@@ -117,9 +176,17 @@ export default function FloatingActionButton({ user, db, setTab }) {
   useEffect(() => {
     if (!db) return;
     try {
-      return onSnapshot(collection(db, 'groups'), (snap) => {
-        setGroups(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      });
+      return onSnapshot(
+        collection(db, 'groups'),
+        (snap) => {
+          try {
+            setGroups(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+          } catch (e) {
+            console.error("Error processing groups snapshot:", e);
+          }
+        },
+        (error) => console.error("Groups listener error:", error)
+      );
     } catch (err) {
       console.error("Groups listener failed:", err, { db });
       return () => {};
@@ -130,9 +197,17 @@ export default function FloatingActionButton({ user, db, setTab }) {
   useEffect(() => {
     if (!db) return;
     try {
-      return onSnapshot(collection(db, 'users'), (snap) => {
-        setAllUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      });
+      return onSnapshot(
+        collection(db, 'users'),
+        (snap) => {
+          try {
+            setAllUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+          } catch (e) {
+            console.error("Error processing users snapshot:", e);
+          }
+        },
+        (error) => console.error("Users listener error:", error)
+      );
     } catch (err) {
       console.error("Users listener failed:", err, { db });
       return () => {};

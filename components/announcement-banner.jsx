@@ -23,23 +23,30 @@ export default function AnnouncementBanner({ user, db }) {
     initialLoadRef.current = true;
     try {
       const unsub = onSnapshot(
-        query(collection(db, "announcements"), orderBy("createdAt", "desc")),
+        collection(db, "announcements"),
         (snap) => {
-          const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-          setAnnouncements(docs);
+          try {
+            // Sort by createdAt in memory
+            const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            docs.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+            setAnnouncements(docs);
 
-          // Browser notification for new announcements (skip initial load)
-          if (initialLoadRef.current) {
-            initialLoadRef.current = false;
-            return;
-          }
-          snap.docChanges().forEach((change) => {
-            if (change.type === "added") {
-              const ann = { id: change.doc.id, ...change.doc.data() };
-              notifyNewAnnouncement(ann);
+            // Browser notification for new announcements (skip initial load)
+            if (initialLoadRef.current) {
+              initialLoadRef.current = false;
+              return;
             }
-          });
+            snap.docChanges().forEach((change) => {
+              if (change.type === "added") {
+                const ann = { id: change.doc.id, ...change.doc.data() };
+                notifyNewAnnouncement(ann);
+              }
+            });
+          } catch (e) {
+            console.error("Error processing announcements snapshot:", e);
+          }
         },
+        (error) => console.error("Announcements listener error:", error)
       );
       return unsub;
     } catch (err) {

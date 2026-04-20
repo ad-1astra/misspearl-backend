@@ -1617,19 +1617,58 @@ function NotificationsTab({ allUsers, db }) {
   useEffect(() => {
     if (!db) return;
     const unsubs = [];
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, "notifications"), orderBy("sentAt", "desc")),
-        (s) => setHistory(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      ),
-    );
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, "announcements"), orderBy("createdAt", "desc")),
-        (s) => setAnnouncements(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      ),
-    );
-    return () => unsubs.forEach((u) => u());
+    
+    try {
+      unsubs.push(
+        onSnapshot(
+          collection(db, "notifications"),
+          (s) => {
+            try {
+              // Sort by sentAt in memory
+              const data = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+              data.sort((a, b) => (b.sentAt?.seconds || 0) - (a.sentAt?.seconds || 0));
+              setHistory(data);
+            } catch (e) {
+              console.error("Error processing notifications:", e);
+            }
+          },
+          (error) => console.error("Notifications listener error:", error)
+        ),
+      );
+    } catch (e) {
+      console.error("Error setting up notifications listener:", e);
+    }
+
+    try {
+      unsubs.push(
+        onSnapshot(
+          collection(db, "announcements"),
+          (s) => {
+            try {
+              // Sort by createdAt in memory
+              const data = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+              data.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+              setAnnouncements(data);
+            } catch (e) {
+              console.error("Error processing announcements:", e);
+            }
+          },
+          (error) => console.error("Announcements listener error:", error)
+        ),
+      );
+    } catch (e) {
+      console.error("Error setting up announcements listener:", e);
+    }
+
+    return () => {
+      unsubs.forEach((u) => {
+        try {
+          u();
+        } catch (e) {
+          console.error("Error unsubscribing:", e);
+        }
+      });
+    };
   }, [db]);
 
   const handleSend = async () => {
@@ -2080,33 +2119,94 @@ export default function AdminPanel({ user, db }) {
   useEffect(() => {
     if (!db) return;
     const unsubs = [];
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, "tasks"), orderBy("createdAt", "desc")),
-        (s) => setTasks(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      ),
-    );
-    unsubs.push(
-      onSnapshot(
-        query(collection(db, "projects"), orderBy("createdAt", "desc")),
-        (s) => setProjects(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      ),
-    );
-    unsubs.push(
-      onSnapshot(collection(db, "users"), (s) =>
-        setAllUsers(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      ),
-    );
-    unsubs.push(
-      onSnapshot(
-        query(
-          collection(db, "channels", "lab_chat", "messages"),
-          orderBy("ts", "desc"),
+    
+    try {
+      unsubs.push(
+        onSnapshot(
+          collection(db, "tasks"),
+          (s) => {
+            try {
+              setTasks(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+            } catch (e) {
+              console.error("Error processing tasks:", e);
+            }
+          },
+          (error) => console.error("Tasks listener error:", error)
         ),
-        (s) => setChatMessages(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      ),
-    );
-    return () => unsubs.forEach((u) => u());
+      );
+    } catch (e) {
+      console.error("Error setting up tasks listener:", e);
+    }
+
+    try {
+      unsubs.push(
+        onSnapshot(
+          collection(db, "projects"),
+          (s) => {
+            try {
+              // Sort by createdAt in memory
+              const data = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+              data.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+              setProjects(data);
+            } catch (e) {
+              console.error("Error processing projects:", e);
+            }
+          },
+          (error) => console.error("Projects listener error:", error)
+        ),
+      );
+    } catch (e) {
+      console.error("Error setting up projects listener:", e);
+    }
+
+    try {
+      unsubs.push(
+        onSnapshot(
+          collection(db, "users"),
+          (s) => {
+            try {
+              setAllUsers(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+            } catch (e) {
+              console.error("Error processing users:", e);
+            }
+          },
+          (error) => console.error("Users listener error:", error)
+        ),
+      );
+    } catch (e) {
+      console.error("Error setting up users listener:", e);
+    }
+
+    try {
+      unsubs.push(
+        onSnapshot(
+          collection(db, "channels", "lab_chat", "messages"),
+          (s) => {
+            try {
+              // Sort by ts in memory
+              const data = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+              data.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+              setChatMessages(data);
+            } catch (e) {
+              console.error("Error processing messages:", e);
+            }
+          },
+          (error) => console.error("Messages listener error:", error)
+        ),
+      );
+    } catch (e) {
+      console.error("Error setting up messages listener:", e);
+    }
+
+    return () => {
+      unsubs.forEach((u) => {
+        try {
+          u();
+        } catch (e) {
+          console.error("Error unsubscribing:", e);
+        }
+      });
+    };
   }, [db]);
 
   const SUB_TABS = [

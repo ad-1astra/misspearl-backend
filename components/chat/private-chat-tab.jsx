@@ -5,7 +5,6 @@ import { MessageCircle, Search, X } from "lucide-react";
 import {
   collection,
   query,
-  orderBy,
   limitToLast,
   onSnapshot,
   addDoc,
@@ -87,16 +86,24 @@ export default function PrivateChatTab({ user, db }) {
     
     try {
       const usersRef = collection(db, "users");
-      return onSnapshot(usersRef, (snap) => {
-        const users = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter(
-            (u) =>
-              u.id !== user?.id && u.status !== "denied" && u.status !== "pending" && !excludedUsernames.has(u.name)
-          )
-          .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-        setAllUsers(users);
-      });
+      return onSnapshot(
+        usersRef,
+        (snap) => {
+          try {
+            const users = snap.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .filter(
+                (u) =>
+                  u.id !== user?.id && u.status !== "denied" && u.status !== "pending" && !excludedUsernames.has(u.name)
+              )
+              .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+            setAllUsers(users);
+          } catch (e) {
+            console.error("Error processing users snapshot:", e);
+          }
+        },
+        (error) => console.error("Users listener error:", error)
+      );
     } catch (error) {
       console.error("Error loading users:", error);
     }
@@ -111,18 +118,32 @@ export default function PrivateChatTab({ user, db }) {
     }
     try {
       const privateChatsRef = collection(db, "private_chats");
-      const q = query(
-        privateChatsRef,
-        where("participants", "array-contains", user.id),
-        orderBy("lastMessageAt", "desc")
+      const unsub = onSnapshot(
+        query(
+          privateChatsRef,
+          where("participants", "array-contains", user.id)
+        ),
+        (snap) => {
+          try {
+            const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            data.sort((a, b) => (b.lastMessageAt?.seconds || 0) - (a.lastMessageAt?.seconds || 0));
+            setPrivateChats(data);
+          } catch (e) {
+            console.error("Error processing private chats snapshot:", e);
+          }
+        },
+        (error) => console.error("Private chats listener error:", error)
       );
-      return onSnapshot(q, (snap) => {
-        setPrivateChats(
-          snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-        );
-      });
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from private chats:", e);
+        }
+      };
     } catch (error) {
       console.error("Error loading private chats:", error);
+      return () => {};
     }
   }, [user?.id, db]);
 
@@ -140,13 +161,29 @@ export default function PrivateChatTab({ user, db }) {
     try {
       const chatId = [user.id, selectedUser.id].sort().join("__");
       const messagesRef = collection(db, "private_messages", chatId, "messages");
-      const q = query(messagesRef, orderBy("ts", "asc"), limitToLast(100));
-
-      return onSnapshot(q, (snap) => {
-        setMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      });
+      const unsub = onSnapshot(
+        query(messagesRef, limitToLast(100)),
+        (snap) => {
+          try {
+            const msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            msgs.sort((a, b) => (a.ts?.seconds || 0) - (b.ts?.seconds || 0));
+            setMessages(msgs);
+          } catch (e) {
+            console.error("Error processing messages snapshot:", e);
+          }
+        },
+        (error) => console.error("Messages listener error:", error)
+      );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from messages:", e);
+        }
+      };
     } catch (error) {
       console.error("Error loading messages:", error);
+      return () => {};
     }
   }, [selectedUser, user?.id, db]);
 

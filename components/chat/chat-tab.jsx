@@ -5,7 +5,6 @@ import { MessageCircle, X } from "lucide-react";
 import {
   collection,
   query,
-  orderBy,
   limitToLast,
   onSnapshot,
   addDoc,
@@ -111,22 +110,38 @@ export default function ChatTab({ user, db, role = "member" }) {
     initialLoadRef.current = true;
     try {
       const colRef = collection(db, "channels", CHANNEL, "messages");
-      const q = query(colRef, orderBy("ts", "asc"), limitToLast(200));
-      return safeOnSnapshot(q, (snap) => {
-        setMsgs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      const unsub = onSnapshot(
+        query(colRef, limitToLast(200)),
+        (snap) => {
+          try {
+            const msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            msgs.sort((a, b) => (a.ts?.seconds || 0) - (b.ts?.seconds || 0));
+            setMsgs(msgs);
 
-        // Browser notifications for new messages (skip initial load)
-        if (initialLoadRef.current) {
-          initialLoadRef.current = false;
-          return;
-        }
-        snap.docChanges().forEach((change) => {
-          if (change.type === "added") {
-            const msg = { id: change.doc.id, ...change.doc.data() };
-            notifyNewMessage(msg, user?.id);
+            // Browser notifications for new messages (skip initial load)
+            if (initialLoadRef.current) {
+              initialLoadRef.current = false;
+              return;
+            }
+            snap.docChanges().forEach((change) => {
+              if (change.type === "added") {
+                const msg = { id: change.doc.id, ...change.doc.data() };
+                notifyNewMessage(msg, user?.id);
+              }
+            });
+          } catch (e) {
+            console.error("Error processing messages snapshot:", e);
           }
-        });
-      });
+        },
+        (error) => console.error("Messages listener error:", error)
+      );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from messages:", e);
+        }
+      };
     } catch (err) {
       console.error("Chat messages listener failed:", err, { db });
       return () => {};
@@ -148,14 +163,18 @@ export default function ChatTab({ user, db, role = "member" }) {
   useEffect(() => {
     if (!db || !canPostTasks) return;
     try {
-      return safeOnSnapshot(collection(db, "users"), (snap) => {
-        // Include all users except those explicitly denied
-        setMembersList(
-          snap.docs
-            .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((u) => u.status !== "denied" && u.status !== "pending"),
-        );
-      });
+      return safeOnSnapshot(
+        collection(db, "users"),
+        (snap) => {
+          // Include all users except those explicitly denied
+          setMembersList(
+            snap.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .filter((u) => u.status !== "denied" && u.status !== "pending"),
+          );
+        },
+        (error) => console.error("Members listener error:", error)
+      );
     } catch (err) {
       console.error("Members listener failed:", err, { db });
       return () => {};
@@ -203,13 +222,17 @@ export default function ChatTab({ user, db, role = "member" }) {
   useEffect(() => {
     if (!db) return;
     try {
-      return safeOnSnapshot(collection(db, "users"), (snap) => {
-        const users = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((u) => u.status !== "denied" && u.status !== "pending" && u.id !== user?.id && !excludedUsernames.has(u.name))
-          .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-        setAllUsers(users);
-      });
+      return safeOnSnapshot(
+        collection(db, "users"),
+        (snap) => {
+          const users = snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .filter((u) => u.status !== "denied" && u.status !== "pending" && u.id !== user?.id && !excludedUsernames.has(u.name))
+            .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+          setAllUsers(users);
+        },
+        (error) => console.error("All-users listener error:", error)
+      );
     } catch (err) {
       console.error("All-users listener failed:", err, { db });
       return () => {};
@@ -222,15 +245,28 @@ export default function ChatTab({ user, db, role = "member" }) {
     
     try {
       const chatId = [user.id, privateChatUser.id].sort().join("_");
-      return safeOnSnapshot(
-        query(collection(db, "privateChats", chatId, "messages"), orderBy("ts", "asc")),
+      const unsub = onSnapshot(
+        query(collection(db, "privateChats", chatId, "messages")),
         (snap) => {
-          setPrivateMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+          try {
+            const msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            msgs.sort((a, b) => (a.ts?.seconds || 0) - (b.ts?.seconds || 0));
+            setPrivateMessages(msgs);
+          } catch (e) {
+            console.error("Error processing private messages snapshot:", e);
+          }
         },
         (error) => {
           console.error("Error fetching private messages:", error);
         }
       );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from private messages:", e);
+        }
+      };
     } catch (err) {
       console.error("Private messages listener failed:", err, { db });
       return () => {};
@@ -240,14 +276,18 @@ export default function ChatTab({ user, db, role = "member" }) {
   useEffect(() => {
     if (!db) return;
     try {
-      return safeOnSnapshot(collection(db, "users"), (snap) => {
-        const map = {};
-        snap.docs.forEach((d) => {
-          const data = d.data();
-          if (data.avatar) map[d.id] = data.avatar;
-        });
-        setAvatarMap(map);
-      });
+      return safeOnSnapshot(
+        collection(db, "users"),
+        (snap) => {
+          const map = {};
+          snap.docs.forEach((d) => {
+            const data = d.data();
+            if (data.avatar) map[d.id] = data.avatar;
+          });
+          setAvatarMap(map);
+        },
+        (error) => console.error("Avatar map listener error:", error)
+      );
     } catch (err) {
       console.error("Avatar map listener failed:", err, { db });
       return () => {};
@@ -276,13 +316,17 @@ export default function ChatTab({ user, db, role = "member" }) {
         collection(db, "tasks"),
         where("assignedUsers", "array-contains", user.name),
       );
-      return safeOnSnapshot(q, (snap) => {
-        setMyTasks(
-          snap.docs
-            .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((t) => t.status !== "completed" && t.status !== "cancelled"),
-        );
-      });
+      return safeOnSnapshot(
+        q,
+        (snap) => {
+          setMyTasks(
+            snap.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .filter((t) => t.status !== "completed" && t.status !== "cancelled"),
+          );
+        },
+        (error) => console.error("My tasks listener error:", error)
+      );
     } catch (err) {
       console.error("My tasks listener failed:", err, { db });
       return () => {};

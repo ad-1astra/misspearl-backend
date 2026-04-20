@@ -35,39 +35,80 @@ export default function DailyStandup({ user, db }) {
   // Check if user already posted today
   useEffect(() => {
     if (!db || !user) return;
-    const q = query(
-      collection(db, "standups"),
-      where("uid", "==", user.id),
-      where("date", "==", dateToday),
-      limit(1),
-    );
-    return onSnapshot(q, (snap) => {
-      setTodayStandup(
-        snap.empty ? null : { id: snap.docs[0].id, ...snap.docs[0].data() },
+    try {
+      const q = query(
+        collection(db, "standups"),
+        where("uid", "==", user.id),
+        where("date", "==", dateToday),
+        limit(1),
       );
-    });
+      return onSnapshot(
+        q,
+        (snap) => {
+          try {
+            setTodayStandup(
+              snap.empty ? null : { id: snap.docs[0].id, ...snap.docs[0].data() },
+            );
+          } catch (e) {
+            console.error("Error processing today's standup:", e);
+          }
+        },
+        (error) => console.error("Today's standup listener error:", error)
+      );
+    } catch (e) {
+      console.error("Error setting up today's standup listener:", e);
+      return () => {};
+    }
   }, [db, user, dateToday]);
 
   // Load recent standups
   useEffect(() => {
     if (!db) return;
-    const q = query(
-      collection(db, "standups"),
-      orderBy("createdAt", "desc"),
-      limit(20),
-    );
-    return onSnapshot(q, (snap) => {
-      setRecentStandups(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
+    try {
+      const q = query(
+        collection(db, "standups"),
+        limit(20),
+      );
+      return onSnapshot(
+        q,
+        (snap) => {
+          try {
+            // Sort by createdAt in memory
+            const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            data.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+            setRecentStandups(data);
+          } catch (e) {
+            console.error("Error processing standups:", e);
+          }
+        },
+        (error) => console.error("Standups listener error:", error)
+      );
+    } catch (e) {
+      console.error("Error setting up standups listener:", e);
+      return () => {};
+    }
   }, [db]);
 
   // Today's team presence
   useEffect(() => {
     if (!db) return;
-    const q = query(collection(db, "standups"), where("date", "==", dateToday));
-    return onSnapshot(q, (snap) => {
-      setTodayTeam(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
+    try {
+      const q = query(collection(db, "standups"), where("date", "==", dateToday));
+      return onSnapshot(
+        q,
+        (snap) => {
+          try {
+            setTodayTeam(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+          } catch (e) {
+            console.error("Error processing today's team standups:", e);
+          }
+        },
+        (error) => console.error("Today's team listener error:", error)
+      );
+    } catch (e) {
+      console.error("Error setting up today's team listener:", e);
+      return () => {};
+    }
   }, [db, dateToday]);
 
   const canSend = today.trim() && !todayStandup;

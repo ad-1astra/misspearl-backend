@@ -43,11 +43,56 @@ export default function AnalyticsTab({ user, db }) {
     if (!db) return;
     try {
       const unsubs = [];
-      unsubs.push(onSnapshot(collection(db, 'tasks'), (s) => setTasks(s.docs.map((d) => ({ id: d.id, ...d.data() })))));
-      unsubs.push(onSnapshot(collection(db, 'standups'), (s) => setStandups(s.docs.map((d) => ({ id: d.id, ...d.data() })))));
-      unsubs.push(onSnapshot(collection(db, 'groups'), (s) => setGroups(s.docs.map((d) => ({ id: d.id, ...d.data() })))));
-      unsubs.push(onSnapshot(collection(db, 'users'), (s) => setAllUsers(s.docs.map((d) => ({ id: d.id, ...d.data() })))));
-      return () => unsubs.forEach((u) => u());
+      
+      unsubs.push(
+        onSnapshot(collection(db, 'tasks'), (s) => {
+          try {
+            setTasks(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+          } catch (e) {
+            console.error("Error processing tasks snapshot:", e);
+          }
+        }, (error) => console.error("Tasks listener error:", error))
+      );
+
+      unsubs.push(
+        onSnapshot(collection(db, 'standups'), (s) => {
+          try {
+            setStandups(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+          } catch (e) {
+            console.error("Error processing standups snapshot:", e);
+          }
+        }, (error) => console.error("Standups listener error:", error))
+      );
+
+      unsubs.push(
+        onSnapshot(collection(db, 'groups'), (s) => {
+          try {
+            setGroups(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+          } catch (e) {
+            console.error("Error processing groups snapshot:", e);
+          }
+        }, (error) => console.error("Groups listener error:", error))
+      );
+
+      unsubs.push(
+        onSnapshot(collection(db, 'users'), (s) => {
+          try {
+            setAllUsers(s.docs.map((d) => ({ id: d.id, ...d.data() })));
+          } catch (e) {
+            console.error("Error processing users snapshot:", e);
+          }
+        }, (error) => console.error("Users listener error:", error))
+      );
+
+      return () => {
+        unsubs.forEach((u) => {
+          try {
+            u();
+          } catch (e) {
+            console.error("Error unsubscribing:", e);
+          }
+        });
+      };
     } catch (err) {
       console.error("Analytics listeners failed:", err, { db });
       return () => {};

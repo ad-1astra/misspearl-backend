@@ -18,15 +18,19 @@ import {
   Wallet,
   QrCode,
 } from "lucide-react";
+import { collection, getDocs } from "firebase/firestore";
+import MomentsTab from "@/components/moments-tab";
+import MusicTab from "@/components/music-tab";
 
 export default function HomeTab({ user, onNavigateToChat, db }) {
   const [userCount, setUserCount] = useState(1250);
+  const [showMoments, setShowMoments] = useState(false);
+  const [showMusic, setShowMusic] = useState(false);
 
   useEffect(() => {
     if (!db) return;
     
     try {
-      const { collection, query, where, getDocs } = require("firebase/firestore");
       const fetchUserCount = async () => {
         const usersCol = collection(db, "users");
         const snapshot = await getDocs(usersCol);
@@ -196,6 +200,10 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
             return (
               <button
                 key={item.id}
+                onClick={() => {
+                  if (item.id === "moments") setShowMoments(true);
+                  if (item.id === "music") setShowMusic(true);
+                }}
                 className={`${item.bgColor} border border-slate-600 rounded-lg p-1.5 sm:p-2 hover:border-slate-500 transition-all active:scale-95 group text-center flex-shrink-0 w-18 sm:w-20`}
               >
                 <div className="flex flex-col items-center gap-0.5 sm:gap-1">
@@ -207,6 +215,16 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
           })}
         </div>
       </div>
+
+      {/* Moments Tab */}
+      {showMoments && (
+        <MomentsTab user={user} db={db} onClose={() => setShowMoments(false)} />
+      )}
+
+      {/* Music Tab */}
+      {showMusic && (
+        <MusicTab user={user} db={db} onClose={() => setShowMusic(false)} />
+      )}
     </div>
   );
 }

@@ -25,7 +25,6 @@ import {
   collection,
   addDoc,
   query,
-  orderBy,
   onSnapshot,
   serverTimestamp,
   deleteDoc,
@@ -745,55 +744,96 @@ export default function TaskManager({ user, db, role }) {
   // Load projects & ensure "Lab Work" default project exists
   useEffect(() => {
     if (!db) return;
-    const q = query(collection(db, "projects"), orderBy("createdAt", "desc"));
-    return onSnapshot(q, async (snap) => {
-      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      const hasLabWork = list.some((p) => p.name === "Lab Work" && p.isDefault);
-      if (!hasLabWork) {
+    try {
+      const unsub = onSnapshot(
+        collection(db, "projects"),
+        async (snap) => {
+          try {
+            const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+            const hasLabWork = list.some((p) => p.name === "Lab Work" && p.isDefault);
+            if (!hasLabWork) {
+              try {
+                await addDoc(collection(db, "projects"), {
+                  name: "Lab Work",
+                  description: "General tasks not assigned to a specific project",
+                  isDefault: true,
+                  createdBy: "System",
+                  uid: "",
+                  createdAt: serverTimestamp(),
+                });
+              } catch (e) {
+                console.error("Error creating default project:", e);
+              }
+            } else {
+              // Sort: regular projects first, "Lab Work" default last
+              const sorted = list.sort((a, b) => {
+                if (a.isDefault && !b.isDefault) return 1;
+                if (!a.isDefault && b.isDefault) return -1;
+                return 0;
+              });
+              setProjects(sorted);
+            }
+          } catch (e) {
+            console.error("Error processing projects snapshot:", e);
+          }
+        },
+        (error) => console.error("Projects listener error:", error)
+      );
+      return () => {
         try {
-          await addDoc(collection(db, "projects"), {
-            name: "Lab Work",
-            description: "General tasks not assigned to a specific project",
-            isDefault: true,
-            createdBy: "System",
-            uid: "",
-            createdAt: serverTimestamp(),
-          });
+          unsub();
         } catch (e) {
-          console.error("Error creating default project:", e);
+          console.error("Error unsubscribing from projects:", e);
         }
-      } else {
-        // Sort: regular projects first, "Lab Work" default last
-        const sorted = list.sort((a, b) => {
-          if (a.isDefault && !b.isDefault) return 1;
-          if (!a.isDefault && b.isDefault) return -1;
-          return 0;
-        });
-        setProjects(sorted);
-      }
-    });
+      };
+    } catch (err) {
+      console.error("Projects listener failed:", err);
+      return () => {};
+    }
   }, [db]);
 
   // Load all tasks
   useEffect(() => {
     if (!db) return;
     initialTaskLoadRef.current = true;
-    const q = query(collection(db, "tasks"), orderBy("createdAt", "desc"));
-    return onSnapshot(q, (snap) => {
-      setTasks(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    try {
+      const unsub = onSnapshot(
+        collection(db, "tasks"),
+        (snap) => {
+          try {
+            const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            data.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+            setTasks(data);
 
-      // Browser notification for newly assigned tasks (skip initial load)
-      if (initialTaskLoadRef.current) {
-        initialTaskLoadRef.current = false;
-        return;
-      }
-      snap.docChanges().forEach((change) => {
-        if (change.type === "added") {
-          const task = { id: change.doc.id, ...change.doc.data() };
-          notifyTaskAssigned(task, user?.name);
+            // Browser notification for newly assigned tasks (skip initial load)
+            if (initialTaskLoadRef.current) {
+              initialTaskLoadRef.current = false;
+              return;
+            }
+            snap.docChanges().forEach((change) => {
+              if (change.type === "added") {
+                const task = { id: change.doc.id, ...change.doc.data() };
+                notifyTaskAssigned(task, user?.name);
+              }
+            });
+          } catch (e) {
+            console.error("Error processing tasks snapshot:", e);
+          }
+        },
+        (error) => console.error("Tasks listener error:", error)
+      );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from tasks:", e);
         }
-      });
-    });
+      };
+    } catch (err) {
+      console.error("Tasks listener failed:", err);
+      return () => {};
+    }
   }, [db]);
 
   // Load users

@@ -43,44 +43,82 @@ export default function CalendarTab({ user, db }) {
   // Load standups for this user
   useEffect(() => {
     if (!db || !user) return;
-    const q = query(collection(db, 'standups'), where('uid', '==', user.id || user.uid || ''));
-    const unsub = onSnapshot(q, (snap) => {
-      const map = {};
-      snap.docs.forEach((d) => {
-        const data = d.data();
-        if (data.createdAt?.toDate) {
-          const dt = data.createdAt.toDate();
-          const key = dateKey(dt.getFullYear(), dt.getMonth(), dt.getDate());
-          if (!map[key]) map[key] = [];
-          map[key].push({
-            time: dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            group: data.group || 'General',
-          });
+    try {
+      const q = query(collection(db, 'standups'), where('uid', '==', user.id || user.uid || ''));
+      const unsub = onSnapshot(
+        q,
+        (snap) => {
+          try {
+            const map = {};
+            snap.docs.forEach((d) => {
+              const data = d.data();
+              if (data.createdAt?.toDate) {
+                const dt = data.createdAt.toDate();
+                const key = dateKey(dt.getFullYear(), dt.getMonth(), dt.getDate());
+                if (!map[key]) map[key] = [];
+                map[key].push({
+                  time: dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                  group: data.group || 'General',
+                });
+              }
+            });
+            setStandupDays(map);
+          } catch (e) {
+            console.error('Error processing standups snapshot:', e);
+          }
+        },
+        (error) => console.error('Standups listener error:', error)
+      );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error('Error unsubscribing from standups:', e);
         }
-      });
-      setStandupDays(map);
-    });
-    return () => unsub();
+      };
+    } catch (e) {
+      console.error('Error setting up standups listener:', e);
+      return () => {};
+    }
   }, [db, user]);
 
   // Load lab attendance
   useEffect(() => {
     if (!db || !user) return;
-    const q = query(collection(db, 'lab_attendance'), where('uid', '==', user.id || user.uid || ''));
-    const unsub = onSnapshot(q, (snap) => {
-      const map = {};
-      snap.docs.forEach((d) => {
-        const data = d.data();
-        if (data.date) {
-          map[data.date] = {
-            checkIn: data.checkIn || '',
-            checkOut: data.checkOut || '',
-          };
+    try {
+      const q = query(collection(db, 'lab_attendance'), where('uid', '==', user.id || user.uid || ''));
+      const unsub = onSnapshot(
+        q,
+        (snap) => {
+          try {
+            const map = {};
+            snap.docs.forEach((d) => {
+              const data = d.data();
+              if (data.date) {
+                map[data.date] = {
+                  checkIn: data.checkIn || '',
+                  checkOut: data.checkOut || '',
+                };
+              }
+            });
+            setLabDays(map);
+          } catch (e) {
+            console.error('Error processing lab attendance snapshot:', e);
+          }
+        },
+        (error) => console.error('Lab attendance listener error:', error)
+      );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error('Error unsubscribing from lab attendance:', e);
         }
-      });
-      setLabDays(map);
-    });
-    return () => unsub();
+      };
+    } catch (e) {
+      console.error('Error setting up lab attendance listener:', e);
+      return () => {};
+    }
   }, [db, user]);
 
   const daysInMonth = getDaysInMonth(year, month);

@@ -35,12 +35,34 @@ function RequestChat({ user, db, request, onBack }) {
 
   useEffect(() => {
     if (!db) return;
-    const colRef = collection(db, 'channels', channel, 'messages');
-    const q = query(colRef, orderBy('ts', 'asc'), limitToLast(100));
-    const unsub = onSnapshot(q, (snap) => {
-      setMsgs(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
-    return () => unsub();
+    try {
+      const colRef = collection(db, 'channels', channel, 'messages');
+      const q = query(colRef, limitToLast(100));
+      const unsub = onSnapshot(
+        q,
+        (snap) => {
+          try {
+            // Sort by ts in memory
+            const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            data.sort((a, b) => (a.ts?.seconds || 0) - (b.ts?.seconds || 0));
+            setMsgs(data);
+          } catch (e) {
+            console.error('Error processing messages snapshot:', e);
+          }
+        },
+        (error) => console.error('Messages listener error:', error)
+      );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error('Error unsubscribing from messages:', e);
+        }
+      };
+    } catch (e) {
+      console.error('Error setting up messages listener:', e);
+      return () => {};
+    }
   }, [db, channel]);
 
   // Mark this request as seen when user opens it
@@ -277,33 +299,94 @@ export default function RequestsTab({ user, db }) {
   // Load ALL requests (global — everyone sees everything)
   useEffect(() => {
     if (!db) return;
-    const q = query(collection(db, 'requests'), orderBy('ts', 'desc'));
-    const unsub = onSnapshot(q, (snap) => {
-      setRequests(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
-    return () => unsub();
+    try {
+      const unsub = onSnapshot(
+        collection(db, 'requests'),
+        (snap) => {
+          try {
+            // Sort by ts in memory
+            const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            data.sort((a, b) => (b.ts?.seconds || 0) - (a.ts?.seconds || 0));
+            setRequests(data);
+          } catch (e) {
+            console.error('Error processing requests snapshot:', e);
+          }
+        },
+        (error) => console.error('Requests listener error:', error)
+      );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error('Error unsubscribing from requests:', e);
+        }
+      };
+    } catch (e) {
+      console.error('Error setting up requests listener:', e);
+      return () => {};
+    }
   }, [db]);
 
   // Load groups for the creation modal
   useEffect(() => {
     if (!db) return;
-    const unsub = onSnapshot(collection(db, 'groups'), (snap) => {
-      setGroups(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
-    return () => unsub();
+    try {
+      const unsub = onSnapshot(
+        collection(db, 'groups'),
+        (snap) => {
+          try {
+            setGroups(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+          } catch (e) {
+            console.error('Error processing groups snapshot:', e);
+          }
+        },
+        (error) => console.error('Groups listener error:', error)
+      );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error('Error unsubscribing from groups:', e);
+        }
+      };
+    } catch (e) {
+      console.error('Error setting up groups listener:', e);
+      return () => {};
+    }
   }, [db]);
 
   // Track reply counts per request
   useEffect(() => {
     if (!db || requests.length === 0) return;
-    const unsubs = requests.map((r) => {
-      const colRef = collection(db, 'channels', `request_${r.id}`, 'messages');
-      const q = query(colRef, orderBy('ts', 'asc'));
-      return onSnapshot(q, (snap) => {
-        setReplyCounts((prev) => ({ ...prev, [r.id]: snap.size }));
+    try {
+      const unsubs = requests.map((r) => {
+        const colRef = collection(db, 'channels', `request_${r.id}`, 'messages');
+        const q = query(colRef);
+        return onSnapshot(
+          q,
+          (snap) => {
+            try {
+              setReplyCounts((prev) => ({ ...prev, [r.id]: snap.size }));
+            } catch (e) {
+              console.error('Error processing reply count snapshot:', e);
+            }
+          },
+          (error) => console.error('Reply count listener error:', error)
+        );
       });
-    });
-    return () => unsubs.forEach((u) => u());
+      return () => {
+        unsubs.forEach((u) => {
+          try {
+            u();
+          } catch (e) {
+            console.error('Error unsubscribing from reply count:', e);
+          }
+        });
+      };
+    } catch (e) {
+      console.error('Error setting up reply count listeners:', e);
+      return () => {};
+    }
   }, [db, requests.length]);
 
   if (activeRequest) {

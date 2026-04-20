@@ -3,7 +3,6 @@ import { X, Send } from "lucide-react";
 import {
   collection,
   query,
-  orderBy,
   onSnapshot,
   addDoc,
   updateDoc,
@@ -35,10 +34,26 @@ export default function ThreadPanel({
         threadMsg.id,
         "thread",
       );
-      const q = query(colRef, orderBy("ts", "asc"));
-      return onSnapshot(q, (snap) => {
-        setReplies(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      });
+      const unsub = onSnapshot(
+        colRef,
+        (snap) => {
+          try {
+            const replies = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            replies.sort((a, b) => (a.ts?.seconds || 0) - (b.ts?.seconds || 0));
+            setReplies(replies);
+          } catch (e) {
+            console.error("Error processing thread snapshot:", e);
+          }
+        },
+        (error) => console.error("Thread listener error:", error)
+      );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from thread:", e);
+        }
+      };
     } catch (err) {
       console.error("Thread listener failed:", err, { db });
       return () => {};

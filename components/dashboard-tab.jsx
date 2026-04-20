@@ -5,7 +5,6 @@ import {
   collection,
   query,
   where,
-  orderBy,
   limit,
   onSnapshot,
 } from "firebase/firestore";
@@ -129,14 +128,26 @@ export default function DashboardTab({ user, db, setTab }) {
   useEffect(() => {
     if (!db) return;
     try {
-      const q = query(
-        collection(db, "projects"),
-        orderBy("createdAt", "desc"),
-        limit(5),
+      const unsub = onSnapshot(
+        query(collection(db, "projects"), limit(5)),
+        (snap) => {
+          try {
+            const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            data.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+            setProjects(data);
+          } catch (e) {
+            console.error("Error processing projects snapshot:", e);
+          }
+        },
+        (error) => console.error("Projects listener error:", error)
       );
-      return onSnapshot(q, (snap) => {
-        setProjects(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      });
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from projects:", e);
+        }
+      };
     } catch (err) {
       console.error("Projects listener failed:", err, { db });
       return () => {};
@@ -147,10 +158,26 @@ export default function DashboardTab({ user, db, setTab }) {
   useEffect(() => {
     if (!db) return;
     try {
-      const q = query(collection(db, "tasks"), orderBy("createdAt", "desc"));
-      return onSnapshot(q, (snap) => {
-        setTasks(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      });
+      const unsub = onSnapshot(
+        collection(db, "tasks"),
+        (snap) => {
+          try {
+            const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            data.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+            setTasks(data);
+          } catch (e) {
+            console.error("Error processing tasks snapshot:", e);
+          }
+        },
+        (error) => console.error("Tasks listener error:", error)
+      );
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from tasks:", e);
+        }
+      };
     } catch (err) {
       console.error("Tasks listener failed:", err, { db });
       return () => {};
@@ -161,14 +188,26 @@ export default function DashboardTab({ user, db, setTab }) {
   useEffect(() => {
     if (!db) return;
     try {
-      const q = query(
-        collection(db, "channels", "lab_chat", "messages"),
-        orderBy("ts", "desc"),
-        limit(5),
+      const unsub = onSnapshot(
+        query(collection(db, "channels", "lab_chat", "messages"), limit(5)),
+        (snap) => {
+          try {
+            const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            data.sort((a, b) => (b.ts?.seconds || 0) - (a.ts?.seconds || 0));
+            setRecentMessages(data);
+          } catch (e) {
+            console.error("Error processing messages snapshot:", e);
+          }
+        },
+        (error) => console.error("Messages listener error:", error)
       );
-      return onSnapshot(q, (snap) => {
-        setRecentMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      });
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from messages:", e);
+        }
+      };
     } catch (err) {
       console.error("Messages listener failed:", err, { db });
       return () => {};
@@ -179,15 +218,30 @@ export default function DashboardTab({ user, db, setTab }) {
   useEffect(() => {
     if (!db || !user?.id) return;
     try {
-      const q = query(
-        collection(db, "channels", "lab_chat", "messages"),
-        where("uid", "==", user.id),
-        where("postType", "==", "standup"),
-        orderBy("ts", "desc"),
+      const unsub = onSnapshot(
+        query(
+          collection(db, "channels", "lab_chat", "messages"),
+          where("uid", "==", user.id),
+          where("postType", "==", "standup")
+        ),
+        (snap) => {
+          try {
+            const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            data.sort((a, b) => (b.ts?.seconds || 0) - (a.ts?.seconds || 0));
+            setAllStandups(data);
+          } catch (e) {
+            console.error("Error processing standups snapshot:", e);
+          }
+        },
+        (error) => console.error("Standups listener error:", error)
       );
-      return onSnapshot(q, (snap) => {
-        setAllStandups(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      });
+      return () => {
+        try {
+          unsub();
+        } catch (e) {
+          console.error("Error unsubscribing from standups:", e);
+        }
+      };
     } catch (err) {
       console.error("Standups listener failed:", err, { db });
       return () => {};
