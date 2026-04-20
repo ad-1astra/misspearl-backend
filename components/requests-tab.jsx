@@ -37,7 +37,7 @@ function RequestChat({ user, db, request, onBack }) {
     if (!db) return;
     try {
       const colRef = collection(db, 'channels', channel, 'messages');
-      const q = query(colRef, limitToLast(100));
+      const q = query(colRef, orderBy('ts', 'desc'), limitToLast(100));
       const unsub = onSnapshot(
         q,
         (snap) => {

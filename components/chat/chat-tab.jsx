@@ -6,6 +6,7 @@ import {
   collection,
   query,
   limitToLast,
+  orderBy,
   onSnapshot,
   addDoc,
   deleteDoc,
@@ -111,7 +112,7 @@ export default function ChatTab({ user, db, role = "member" }) {
     try {
       const colRef = collection(db, "channels", CHANNEL, "messages");
       const unsub = onSnapshot(
-        query(colRef, limitToLast(200)),
+        query(colRef, orderBy('ts', 'desc'), limitToLast(200)),
         (snap) => {
           try {
             const msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));

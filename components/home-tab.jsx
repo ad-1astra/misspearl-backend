@@ -203,6 +203,7 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
                 onClick={() => {
                   if (item.id === "moments") setShowMoments(true);
                   if (item.id === "music") setShowMusic(true);
+                  if (item.id === "openchat") onNavigateToChat();
                 }}
                 className={`${item.bgColor} border border-slate-600 rounded-lg p-1.5 sm:p-2 hover:border-slate-500 transition-all active:scale-95 group text-center flex-shrink-0 w-18 sm:w-20`}
               >

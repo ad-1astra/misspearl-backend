@@ -6,6 +6,7 @@ import {
   collection,
   query,
   limitToLast,
+  orderBy,
   onSnapshot,
   addDoc,
   deleteDoc,
@@ -162,7 +163,7 @@ export default function PrivateChatTab({ user, db }) {
       const chatId = [user.id, selectedUser.id].sort().join("__");
       const messagesRef = collection(db, "private_messages", chatId, "messages");
       const unsub = onSnapshot(
-        query(messagesRef, limitToLast(100)),
+        query(messagesRef, orderBy('ts', 'desc'), limitToLast(100)),
         (snap) => {
           try {
             const msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
