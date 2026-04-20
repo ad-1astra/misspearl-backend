@@ -745,24 +745,7 @@ export default function ChatTab({ user, db, role = "member" }) {
           isAdmin={isAdmin}
         />
 
-        {/* Scrollable Users List */}
-        {!privateChatUser && (
-          <div className="px-4 md:px-5 py-3 border-b border-outline-variant/20 bg-surface/50">
-            <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory scrollbar-hide">
-              {allUsers.map((u) => (
-                <button
-                  key={u.id}
-                  onClick={() => setPrivateChatUser(u)}
-                  className={`text-[12px] font-label font-semibold px-3 py-1.5 rounded-full transition-all ${
-                    privateChatUser?.id === u.id ? "bg-brand-orange text-white" : "bg-surface-container text-on-surface hover:bg-surface-container-high"
-                  }`}
-                >
-                  {u.name || "User"}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+
 
         {/* Private Chat Interface */}
         {privateChatUser ? (
