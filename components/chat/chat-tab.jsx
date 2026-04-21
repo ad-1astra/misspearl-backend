@@ -215,7 +215,7 @@ export default function ChatTab({ user, db, role = "member" }) {
     try {
       const chatId = [user.id, privateChatUser.id].sort().join("_");
       const unsub = onSnapshot(
-        query(collection(db, "privateChats", chatId, "messages")),
+        query(collection(db, "private_chats", chatId, "messages")),
         (snap) => {
           try {
             const msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -332,7 +332,13 @@ export default function ChatTab({ user, db, role = "member" }) {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [msgs]);
+  }, [msgs, privateMessages, privateChatUser]);
+
+  useEffect(() => {
+    if (privateChatUser) {
+      setInput("");
+    }
+  }, [privateChatUser]);
 
   useEffect(() => {
     const handler = (e) => {
@@ -559,7 +565,7 @@ export default function ChatTab({ user, db, role = "member" }) {
     
     try {
       const chatId = [user.id, privateChatUser.id].sort().join("_");
-      await addDoc(collection(db, "privateChats", chatId, "messages"), {
+      await addDoc(collection(db, "private_chats", chatId, "messages"), {
         from: user.name,
         uid: user.id,
         avatar: user.avatar || "",
@@ -666,8 +672,12 @@ export default function ChatTab({ user, db, role = "member" }) {
           <div className="px-4 md:px-5 py-4 border-b border-outline-variant/10 bg-surface/50 shrink-0 overflow-x-auto">
             <div className="flex gap-4 pb-2 min-w-min">
               {allUsers.map((u) => (
-                <div key={u.id} className="flex flex-col items-center gap-2 flex-shrink-0">
-                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-white font-bold text-sm ring-2 ring-outline-variant/30 overflow-hidden cursor-pointer hover:scale-110 transition-transform duration-200 shadow-md">
+                <button
+                  key={u.id}
+                  onClick={() => setPrivateChatUser(u)}
+                  className="flex flex-col items-center gap-2 flex-shrink-0 bg-transparent border-none p-0 focus:outline-none group"
+                >
+                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center text-white font-bold text-sm ring-2 ring-outline-variant/30 overflow-hidden cursor-pointer group-hover:scale-110 transition-transform duration-200 shadow-md">
                     {u.avatar ? (
                       <img
                         src={u.avatar}
@@ -679,10 +689,10 @@ export default function ChatTab({ user, db, role = "member" }) {
                       u.name?.slice(0, 1).toUpperCase() || "U"
                     )}
                   </div>
-                  <span className="text-[10px] font-label font-semibold text-on-surface text-center truncate max-w-[70px] whitespace-nowrap">
+                  <span className="text-[10px] font-label font-semibold text-on-surface text-center truncate max-w-[70px] whitespace-nowrap group-hover:text-brand-orange transition-colors">
                     {u.name || "User"}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           </div>

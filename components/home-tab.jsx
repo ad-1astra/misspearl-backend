@@ -21,11 +21,13 @@ import {
 import { collection, getDocs } from "firebase/firestore";
 import MomentsTab from "@/components/moments-tab";
 import MusicTab from "@/components/music-tab";
+import ChannelsTab from "@/components/channels/channels-tab";
 
 export default function HomeTab({ user, onNavigateToChat, db }) {
   const [userCount, setUserCount] = useState(1250);
   const [showMoments, setShowMoments] = useState(false);
   const [showMusic, setShowMusic] = useState(false);
+  const [showChannels, setShowChannels] = useState(false);
 
   useEffect(() => {
     if (!db) return;
@@ -204,6 +206,7 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
                   if (item.id === "moments") setShowMoments(true);
                   if (item.id === "music") setShowMusic(true);
                   if (item.id === "openchat") onNavigateToChat();
+                  if (item.id === "channels") setShowChannels(true);
                 }}
                 className={`${item.bgColor} border border-slate-600 rounded-lg p-1.5 sm:p-2 hover:border-slate-500 transition-all active:scale-95 group text-center flex-shrink-0 w-18 sm:w-20`}
               >
@@ -225,6 +228,21 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
       {/* Music Tab */}
       {showMusic && (
         <MusicTab user={user} db={db} onClose={() => setShowMusic(false)} />
+      )}
+
+      {/* Channels Tab */}
+      {showChannels && (
+        <div className="fixed inset-0 bg-surface z-50 flex flex-col md:rounded-2xl md:m-4 md:max-w-2xl md:mx-auto">
+          <div className="flex-1 overflow-auto">
+            <ChannelsTab user={user} db={db} />
+          </div>
+          <button
+            onClick={() => setShowChannels(false)}
+            className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-surface-container hover:bg-surface-container-high transition-all"
+          >
+            ✕
+          </button>
+        </div>
       )}
     </div>
   );

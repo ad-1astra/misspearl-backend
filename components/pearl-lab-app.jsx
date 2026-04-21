@@ -20,6 +20,11 @@ function AppContent() {
   const [splash, setSplash] = useState(true);
   const [tab, setTab] = useState("home");
 
+  // DEBUG: Log auth state
+  useEffect(() => {
+    console.log("📱 App State:", { user: user?.id, loading, userStatus });
+  }, [user, loading, userStatus]);
+
   // Request browser notification permission once user is authenticated
   useEffect(() => {
     if (user && userStatus === "approved") {

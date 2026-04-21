@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { db } from "@/lib/firebase";
+const { db } = require("@/lib/firebase");
 import { doc, onSnapshot } from "firebase/firestore";
 
 export default function AuthScreen() {
