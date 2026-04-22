@@ -18,9 +18,12 @@ import {
 
 import { CHANNEL, POST_TYPES } from "./constants";
 import { FilterTabs, ReplyPreview } from "./chat-header";
+
 import MessageBubble from "./message-bubble";
 import { StandupForm, RequestForm, TaskForm, AnnouncementForm } from "./forms";
 import { InputBar } from "./input-bar";
+import { useState as useLocalState } from "react";
+// import GameCard from "../game-card";
 import ThreadPanel from "./thread-panel";
 import { TypingIndicator } from "./typing-indicator";
 import { notifyNewMessage, emailTaskAssignment } from "@/lib/notifications";
@@ -51,6 +54,8 @@ export default function ChatTab({ user, db, role = "member" }) {
   const [filter, setFilter] = useState("all");
   const isAdmin = ["admin", "facilitator", "support"].includes(role);
   const [scope, setScope] = useState(isAdmin ? "all" : "mine");
+  // GamesTabUI removed
+
   const [sending, setSending] = useState(false);
 
   // Standup fields
@@ -88,7 +93,7 @@ export default function ChatTab({ user, db, role = "member" }) {
   const typingTimeoutRef = useRef(null);
 
   // Tabs
-  const [selectedTab, setSelectedTab] = useState("games");
+  const [selectedTab, setSelectedTab] = useState("groups");
 
   const bottomRef = useRef();
   const typeMenuRef = useRef();
@@ -350,23 +355,6 @@ export default function ChatTab({ user, db, role = "member" }) {
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, []);
-
-  // ── Real-time Presence & Typing ──
-
-  // Set user online on mount, offline on unmount
-  useEffect(() => {
-    if (!db || !user?.id || !user?.name) return;
-    setUserOnline(db, user.id, user.name, avatarMap[user.id] || "");
-    return () => setUserOffline(db, user.id);
-  }, [db, user?.id, user?.name, avatarMap]);
-
-  // Listen to online users
-  useEffect(() => {
-    if (!db) return;
-    return listenToOnlineUsers(db, setOnlineUsers);
-  }, [db]);
-
-  // Listen to typing indicators in this channel
   useEffect(() => {
     if (!db) return;
     return listenToTyping(db, CHANNEL, setTypingUsers);
@@ -478,63 +466,30 @@ export default function ChatTab({ user, db, role = "member" }) {
           status: "pending",
           projectId: matchedProject?.id || "",
           projectName: projName,
-          media: [],
-          assignedUsers: msgData.taskAssignees || [],
-          assignedTo: "",
-          assignType: msgData.taskAssignees?.length > 0 ? "user" : "none",
-          progress: [],
-          uid: user.id || "",
-          dueDate: msgData.taskDueDate || "",
-          chatMessageId: msgRef.id,
         });
-        // Link the Firestore task back to the chat message
-        await updateDoc(doc(db, "channels", CHANNEL, "messages", msgRef.id), {
-          firestoreTaskId: taskDoc.id,
-        });
-
-        // Send email notifications to assigned users
-        if (msgData.taskAssignees?.length > 0) {
-          emailTaskAssignment({
-            taskTitle: msgData.taskTitle,
-            taskDescription: msgData.text,
-            projectName: msgData.taskProject,
-            dueDate: msgData.taskDueDate,
-            creator: user.name,
-            assignedUsers: msgData.taskAssignees,
-            allUsers: membersList,
-            functions,
-          }).catch((err) => console.error("Task email failed:", err));
-        }
       }
+
+      if (postType === "request") {
+        setRequestTitle("");
+        setRequestBody("");
+      }
+      if (postType === "task") {
+        setTaskTitle("");
+        setTaskDescription("");
+        setTaskProject("");
+        setTaskAssignees([]);
+        setTaskDueDate("");
+      }
+      setPostType("message");
+      setSending(false);
+
+      // Clear typing indicator
+      setTyping(db, user?.id, user?.name, CHANNEL, false);
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     } catch (err) {
       console.error("Send failed:", err);
+      setSending(false);
     }
-
-    setInput("");
-    setReplyTo(null);
-    if (postType === "standup") {
-      setStandupYesterday("");
-      setStandupToday("");
-      setStandupBlockers("");
-      setStandupSkills("");
-    }
-    if (postType === "request") {
-      setRequestTitle("");
-      setRequestBody("");
-    }
-    if (postType === "task") {
-      setTaskTitle("");
-      setTaskDescription("");
-      setTaskProject("");
-      setTaskAssignees([]);
-      setTaskDueDate("");
-    }
-    setPostType("message");
-    setSending(false);
-    
-    // Clear typing indicator
-    setTyping(db, user?.id, user?.name, CHANNEL, false);
-    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
   };
 
   // ── Actions ──
@@ -715,6 +670,8 @@ export default function ChatTab({ user, db, role = "member" }) {
           ))}
         </div>
 
+
+
         <FilterTabs
           filter={filter}
           setFilter={setFilter}
@@ -841,44 +798,50 @@ export default function ChatTab({ user, db, role = "member" }) {
               isAdmin={isAdmin}
             />
 
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-4 md:px-5 py-4 space-y-3">
-          {filteredMsgs.length === 0 && (
-            <div className="flex flex-col items-center justify-center h-full">
-              <MessageCircle
-                size={40}
-                className="text-outline-variant/30 mb-3"
+        {/* Games Tab */}
+        {selectedTab === "games" ? (
+          <div className="flex-1 overflow-y-auto px-4 md:px-5 py-4 space-y-3">
+            {/* No GamesTabUI component. You can add your games UI here if needed. */}
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto px-4 md:px-5 py-4 space-y-3">
+            {filteredMsgs.length === 0 && (
+              <div className="flex flex-col items-center justify-center h-full">
+                <MessageCircle
+                  size={40}
+                  className="text-outline-variant/30 mb-3"
+                />
+                <p className="text-sm font-body text-secondary/50">
+                  {filter === "all" ? "No messages yet" : `No ${filter}s yet`}
+                </p>
+                <p className="text-[11px] font-label text-secondary/40 mt-1">
+                  {filter === "all"
+                    ? "Start the conversation"
+                    : "Switch to All to see everything"}
+                </p>
+              </div>
+            )}
+            {filteredMsgs.map((m, idx) => (
+              <MessageBubble
+                key={`msg-${m.id}-${idx}`}
+                m={m}
+                user={user}
+                avatarMap={avatarMap}
+                role={role}
+                onReply={setReplyTo}
+                onDelete={deleteMessage}
+                onReact={toggleReaction}
+                onOpenThread={setThreadMsg}
+                onUpdateTaskStage={updateTaskStage}
+                showReactionPicker={showReactionPicker}
+                setShowReactionPicker={setShowReactionPicker}
+                reactionRef={reactionRef}
               />
-              <p className="text-sm font-body text-secondary/50">
-                {filter === "all" ? "No messages yet" : `No ${filter}s yet`}
-              </p>
-              <p className="text-[11px] font-label text-secondary/40 mt-1">
-                {filter === "all"
-                  ? "Start the conversation"
-                  : "Switch to All to see everything"}
-              </p>
-            </div>
-          )}
-          {filteredMsgs.map((m, idx) => (
-            <MessageBubble
-              key={`msg-${m.id}-${idx}`}
-              m={m}
-              user={user}
-              avatarMap={avatarMap}
-              role={role}
-              onReply={setReplyTo}
-              onDelete={deleteMessage}
-              onReact={toggleReaction}
-              onOpenThread={setThreadMsg}
-              onUpdateTaskStage={updateTaskStage}
-              showReactionPicker={showReactionPicker}
-              setShowReactionPicker={setShowReactionPicker}
-              reactionRef={reactionRef}
-            />
-          ))}
-          <TypingIndicator typingUsers={typingUsers} onlineUsers={onlineUsers} />
-          <div ref={bottomRef} />
-        </div>
+            ))}
+            <TypingIndicator typingUsers={typingUsers} onlineUsers={onlineUsers} />
+            <div ref={bottomRef} />
+          </div>
+        )}
 
         {/* Reply preview */}
         {replyTo && (

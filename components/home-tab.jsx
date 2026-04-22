@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import GameCard from "./game-card";
-import InviteGameCard from "./invite-game-card";
+// Removed game components
 import {
   MessageCircle,
   Users,
@@ -24,20 +23,20 @@ import { collection, getDocs } from "firebase/firestore";
 import MomentsTab from "@/components/moments-tab";
 import MusicTab from "@/components/music-tab";
 import ChannelsTab from "@/components/channels/channels-tab";
+import GameCard from "./game-card";
 
 export default function HomeTab({ user, onNavigateToChat, db }) {
   const [userCount, setUserCount] = useState(1250);
   const [showMoments, setShowMoments] = useState(false);
   const [showMusic, setShowMusic] = useState(false);
   const [showChannels, setShowChannels] = useState(false);
+  // Game overlay state
   const [showGame, setShowGame] = useState(false);
-  const [showInvite, setShowInvite] = useState(false);
-  const [selectedGame, setSelectedGame] = useState(null);
-  const [invitedUser, setInvitedUser] = useState(null);
+  const [gameId, setGameId] = useState(null);
+  const [showGameList, setShowGameList] = useState(false);
 
   useEffect(() => {
     if (!db) return;
-    
     try {
       const fetchUserCount = async () => {
         const usersCol = collection(db, "users");
@@ -213,7 +212,9 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
                   if (item.id === "music") setShowMusic(true);
                   if (item.id === "openchat") onNavigateToChat();
                   if (item.id === "channels") setShowChannels(true);
-                  if (item.id === "games") setShowInvite(true);
+                  if (item.id === "games") {
+                    setShowGameList(true);
+                  }
                 }}
                 className={`${item.bgColor} border border-slate-600 rounded-lg p-1.5 sm:p-2 hover:border-slate-500 transition-all active:scale-95 group text-center flex-shrink-0 w-18 sm:w-20`}
               >
@@ -237,30 +238,42 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
         <MusicTab user={user} db={db} onClose={() => setShowMusic(false)} />
       )}
 
-      {/* Invite Game Card Overlay */}
-      {showInvite && (
-        <InviteGameCard
-          onClose={() => setShowInvite(false)}
-          onStartGame={(gameId, userEmail) => {
-            setSelectedGame(gameId);
-            setInvitedUser(userEmail);
-            setShowInvite(false);
-            setShowGame(true);
-          }}
-        />
+
+
+      {/* Game List Overlay */}
+      {showGameList && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-2 sm:px-0">
+          <div className="relative bg-slate-900 rounded-2xl shadow-xl p-3 sm:p-6 w-full max-w-xs sm:max-w-sm md:max-w-md max-h-[90vh] overflow-y-auto flex flex-col items-center">
+            <button
+              className="absolute top-3 right-3 text-slate-400 hover:text-white"
+              onClick={() => setShowGameList(false)}
+            >
+              ✕
+            </button>
+            <h2 className="text-white text-xl font-bold mb-4">Select a Game</h2>
+            {require("./games-list").GAMES.map((game) => (
+              <div key={game.id} className="w-full mb-3">
+                <div
+                  className="cursor-pointer bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl p-4 flex flex-col gap-1"
+                  onClick={() => {
+                    setGameId(game.id);
+                    setShowGame(true);
+                    setShowGameList(false);
+                  }}
+                >
+                  <div className="font-bold text-white text-lg">{game.name}</div>
+                  <div className="text-slate-300 text-sm">{game.description}</div>
+                  <div className="text-xs text-slate-400 mt-1">Players: {game.minPlayers}{game.maxPlayers > game.minPlayers ? `-${game.maxPlayers}` : ''}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
-      {/* Game Card Overlay (single player for now) */}
-      {showGame && (
-        <GameCard
-          onClose={() => {
-            setShowGame(false);
-            setSelectedGame(null);
-            setInvitedUser(null);
-          }}
-          gameId={selectedGame}
-          invitedUser={invitedUser}
-        />
+      {/* Game Overlay */}
+      {showGame && gameId && (
+        <GameCard gameId={gameId} onClose={() => setShowGame(false)} />
       )}
 
       {/* Channels Tab */}
