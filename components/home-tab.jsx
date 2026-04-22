@@ -23,7 +23,9 @@ import { collection, getDocs } from "firebase/firestore";
 import MomentsTab from "@/components/moments-tab";
 import MusicTab from "@/components/music-tab";
 import ChannelsTab from "@/components/channels/channels-tab";
+
 import GameCard from "./game-card";
+import InviteGameCard from "./invite-game-card";
 
 export default function HomeTab({ user, onNavigateToChat, db }) {
   const [userCount, setUserCount] = useState(1250);
@@ -34,6 +36,8 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
   const [showGame, setShowGame] = useState(false);
   const [gameId, setGameId] = useState(null);
   const [showGameList, setShowGameList] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const [inviteGameId, setInviteGameId] = useState(null);
 
   useEffect(() => {
     if (!db) return;
@@ -252,9 +256,9 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
             </button>
             <h2 className="text-white text-xl font-bold mb-4">Select a Game</h2>
             {require("./games-list").GAMES.map((game) => (
-              <div key={game.id} className="w-full mb-3">
+              <div key={game.id} className="w-full mb-3 flex gap-2 items-center">
                 <div
-                  className="cursor-pointer bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl p-4 flex flex-col gap-1"
+                  className="flex-1 cursor-pointer bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl p-4 flex flex-col gap-1"
                   onClick={() => {
                     setGameId(game.id);
                     setShowGame(true);
@@ -263,17 +267,39 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
                 >
                   <div className="font-bold text-white text-lg">{game.name}</div>
                   <div className="text-slate-300 text-sm">{game.description}</div>
-                  <div className="text-xs text-slate-400 mt-1">Players: {game.minPlayers}{game.maxPlayers > game.minPlayers ? `-${game.maxPlayers}` : ''}</div>
+                  <div className="text-xs text-slate-400 mt-1">Players: {game.minPlayers}{game.maxPlayers > game.minPlayers ? `-{game.maxPlayers}` : ''}</div>
                 </div>
+                <button
+                  className="bg-lime-500 hover:bg-lime-600 text-white font-bold px-3 py-2 rounded-lg"
+                  onClick={() => {
+                    setInviteGameId(game.id);
+                    setShowInvite(true);
+                    setShowGameList(false);
+                  }}
+                >Invite</button>
               </div>
             ))}
           </div>
         </div>
       )}
 
+
       {/* Game Overlay */}
       {showGame && gameId && (
         <GameCard gameId={gameId} onClose={() => setShowGame(false)} />
+      )}
+
+      {/* Invite Game Overlay */}
+      {showInvite && inviteGameId && (
+        <InviteGameCard
+          onClose={() => setShowInvite(false)}
+          onStartGame={(gameId, userEmail, sessionId) => {
+            setGameId(gameId);
+            setShowGame(true);
+            setShowInvite(false);
+            // Optionally store sessionId for multiplayer sync
+          }}
+        />
       )}
 
       {/* Channels Tab */}

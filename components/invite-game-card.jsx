@@ -1,19 +1,33 @@
+
 import React, { useState } from "react";
 import { GAMES } from "./games-list";
 import { CHAT_USERS } from "../lib/chat-users-data";
+import { db } from "../lib/firebase";
+import { collection, addDoc, serverTimestamp } from "firebase/firestore";
 
 export default function InviteGameCard({ onClose, onStartGame }) {
   const [selectedGame, setSelectedGame] = useState(GAMES[0].id);
   const [selectedUser, setSelectedUser] = useState("");
   const [step, setStep] = useState(1);
 
-  const handleInvite = () => {
+
+  const handleInvite = async () => {
     if (selectedUser && selectedGame) {
       setStep(2);
-      // In a real app, send invite here
-      setTimeout(() => {
-        onStartGame(selectedGame, selectedUser);
-      }, 1200);
+      // Create a Firestore game session
+      try {
+        const docRef = await addDoc(collection(db, "gameSessions"), {
+          gameId: selectedGame,
+          players: [selectedUser],
+          createdAt: serverTimestamp(),
+          status: "pending",
+        });
+        setTimeout(() => {
+          onStartGame(selectedGame, selectedUser, docRef.id);
+        }, 1200);
+      } catch (e) {
+        alert("Failed to create game session");
+      }
     }
   };
 

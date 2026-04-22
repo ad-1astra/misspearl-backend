@@ -24,9 +24,14 @@ function simulateArenaKey(key) {
 
  
 // Simple 2D game: Tap the moving dot (addictive reaction game)
-import { GAMES } from "./games-list";
 
-export default function GameCard({ onClose, gameId = "tap-dot", invitedUser }) {
+
+import { GAMES } from "./games-list";
+import TapDotGame from "./games/tap-dot";
+import { db } from "../lib/firebase";
+import { doc, getDoc, updateDoc, arrayUnion, onSnapshot } from "firebase/firestore";
+
+export default function GameCard({ onClose, gameId = "tap-dot", invitedUser, sessionId, user }) {
   const [score, setScore] = useState(0);
   const [dot, setDot] = useState({ x: 50, y: 50 });
   const [playing, setPlaying] = useState(false);
@@ -34,6 +39,8 @@ export default function GameCard({ onClose, gameId = "tap-dot", invitedUser }) {
   const intervalRef = useRef(null);
   const timerRef = useRef(null);
   const game = GAMES.find(g => g.id === gameId) || GAMES[0];
+  const [results, setResults] = useState([]);
+  const [showResults, setShowResults] = useState(false);
 
   // Human Runner game state
   const [runnerPos, setRunnerPos] = useState(0);
@@ -203,9 +210,33 @@ export default function GameCard({ onClose, gameId = "tap-dot", invitedUser }) {
     return () => clearInterval(opponentInterval.current);
   }, [raceStarted, raceFinished, game.id, invitedUser]);
 
+  // Multiplayer: submit result to Firestore and listen for both players' results
+  useEffect(() => {
+    if (!sessionId || !user) return;
+    const sessionRef = doc(db, "gameSessions", sessionId);
+    // Listen for results
+    const unsub = onSnapshot(sessionRef, (snap) => {
+      const data = snap.data();
+      if (data && data.results) {
+        setResults(data.results);
+        if (data.results.length >= 2) setShowResults(true);
+      }
+    });
+    return () => unsub();
+  }, [sessionId, user]);
+
+  // Called by child game when finished
+  const handleGameOver = async (score) => {
+    if (!sessionId || !user) return;
+    const sessionRef = doc(db, "gameSessions", sessionId);
+    await updateDoc(sessionRef, {
+      results: arrayUnion({ name: user.name, email: user.email, score })
+    });
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-2 sm:px-0">
-      <div className="relative bg-slate-900 rounded-2xl shadow-xl p-3 sm:p-6 w-full max-w-xs sm:max-w-sm md:max-w-md h-[85vh] max-h-[480px] flex flex-col items-center">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-1 sm:px-0">
+      <div className="relative bg-slate-900 rounded-2xl shadow-xl p-2 sm:p-4 w-full max-w-xs sm:max-w-sm md:max-w-md h-[90vh] max-h-[520px] flex flex-col items-center overflow-y-auto">
         <button
           className="absolute top-3 left-3 text-slate-400 hover:text-white flex items-center gap-1"
           onClick={onClose}
@@ -217,27 +248,23 @@ export default function GameCard({ onClose, gameId = "tap-dot", invitedUser }) {
         {invitedUser && (
           <div className="mb-2 text-lime-400 text-xs">Playing with: {invitedUser}</div>
         )}
-        {/* Tap the Dot game */}
+        {/* Tap the Dot game (new fast hand-tracing version) */}
         {game.id === "tap-dot" && (
-          <>
-            <div className="relative bg-slate-800 rounded-lg w-full max-w-[260px] h-[38vw] min-h-[180px] max-h-[260px] mb-4 flex items-center justify-center" style={{aspectRatio:'1/1'}}>
-              {playing && timer > 0 && (
-                <div
-                  className="absolute bg-lime-400 rounded-full w-8 h-8 sm:w-8 sm:h-8 shadow-lg cursor-pointer border-2 border-lime-700"
-                  style={{ left: dot.x, top: dot.y, transition: "left 0.2s, top 0.2s" }}
-                  onClick={handleDotClick}
-                />
-              )}
-            </div>
-            <div className="flex items-center gap-4 mb-2">
-              <span className="text-white font-bold">Score: {score}</span>
-              <span className="text-slate-300">Time: {timer}s</span>
-            </div>
-            {/* Removed Start/Play/Stop buttons as requested */}
-            {!playing && timer === 0 && (
-              <div className="mt-3 text-lime-400 font-bold">Final Score: {score}</div>
-            )}
-          </>
+          <div className="w-full flex flex-col items-center">
+            <TapDotGame onGameOver={sessionId ? handleGameOver : undefined} />
+          </div>
+        )}
+        {/* Results for multiplayer, mobile-optimized */}
+        {showResults && results.length > 0 && (
+          <div className="w-full mt-3 bg-slate-800 rounded-lg p-2 flex flex-col items-center">
+            <div className="text-lime-400 font-bold text-base mb-1">Results</div>
+            {results.map((r, i) => (
+              <div key={r.email} className="flex w-full justify-between text-sm text-white py-1 border-b border-slate-700 last:border-b-0">
+                <span className="truncate max-w-[90px]">{r.name}</span>
+                <span className="font-bold">{r.score}</span>
+              </div>
+            ))}
+          </div>
         )}
         {/* Human Runner game */}
         {game.id === "runner" && (
