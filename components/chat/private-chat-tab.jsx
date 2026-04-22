@@ -1,342 +1,274 @@
-"use client";
+
 
 import { useState, useEffect, useRef } from "react";
-import { X } from "lucide-react";
 import {
   collection,
   query,
-  limitToLast,
   orderBy,
+  limitToLast,
   onSnapshot,
   addDoc,
+  deleteDoc,
   updateDoc,
   doc,
-  where,
   serverTimestamp,
 } from "firebase/firestore";
 
-// Helper to check if db is valid Firestore instance
-const isValidDb = (database) => {
-  return database && typeof database === 'object' && database !== null;
-};
-
 export default function PrivateChatTab({ user, db }) {
-  // Return loading state if db is not ready
-  if (!isValidDb(db) || typeof db !== "object") {
-    return (
-      <div className="flex-1 flex items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-slate-800">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500 mx-auto mb-4"></div>
-          <p className="text-slate-400">Loading private messages...</p>
-        </div>
-      </div>
-    );
-  }
-
-  const [selectedUser, setSelectedUser] = useState(null);
-  const [privateChats, setPrivateChats] = useState([]);
-  const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState("");
-  const [sending, setSending] = useState(false);
   const [allUsers, setAllUsers] = useState([]);
-  const messagesEndRef = useRef(null);
+  const [privateChatUser, setPrivateChatUser] = useState(null);
+  const [privateMessages, setPrivateMessages] = useState([]);
+  const [input, setInput] = useState("");
+  const [replyTo, setReplyTo] = useState(null);
+  const [threadMsg, setThreadMsg] = useState(null);
+  const [showReactionPicker, setShowReactionPicker] = useState(null);
+  const bottomRef = useRef();
 
-  // Load all users for selection
+  // DEBUG: Log props and state
   useEffect(() => {
-    if (!user?.id) return;
-    if (!db) {
-      console.error('Firestore db is not initialized');
-      return;
-    }
-    try {
-      const usersRef = collection(db, "users");
-      const unsub = onSnapshot(
-        query(usersRef, where("status", "!=", "denied")),
-        (snap) => {
-          try {
-            const data = snap.docs
-              .map((d) => ({ id: d.id, ...d.data() }))
-              .filter((u) => u.id !== user.id && u.status !== "pending" && u.status !== "denied")
-              .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-            setAllUsers(data);
-          } catch (e) {
-            console.error("Error processing users snapshot:", e);
-          }
-        },
-        (error) => console.error("Users listener error:", error)
-      );
-      return () => {
-        try {
-          unsub();
-        } catch (e) {
-          console.error("Error unsubscribing from users:", e);
-        }
-      };
-    } catch (error) {
-      console.error("Error loading users:", error);
-      return () => {};
-    }
-  }, [user?.id, db]);
-
-  // Load private chats for current user
+    console.log("[PrivateChatTab] user:", user);
+    console.log("[PrivateChatTab] db:", db);
+    console.log("[PrivateChatTab] allUsers:", allUsers);
+  }, [user, db, allUsers]);
+  // Load all users except self
   useEffect(() => {
-    if (!user?.id) return;
-    if (!db) {
-      console.error('Firestore db is not initialized');
-      return;
-    }
-    try {
-      const privateChatsRef = collection(db, "private_chats");
-      const unsub = onSnapshot(
-        query(
-          privateChatsRef,
-          where("participants", "array-contains", user.id)
-        ),
-        (snap) => {
-          try {
-            const data = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-            data.sort((a, b) => (b.lastMessageAt?.seconds || 0) - (a.lastMessageAt?.seconds || 0));
-            setPrivateChats(data);
-          } catch (e) {
-            console.error("Error processing private chats snapshot:", e);
-          }
-        },
-        (error) => console.error("Private chats listener error:", error)
-      );
-      return () => {
-        try {
-          unsub();
-        } catch (e) {
-          console.error("Error unsubscribing from private chats:", e);
-        }
-      };
-    } catch (error) {
-      console.error("Error loading private chats:", error);
-      return () => {};
-    }
-  }, [user?.id, db]);
+    if (!db || !user?.id) return;
+    const unsub = onSnapshot(
+      collection(db, "users"),
+      (snap) => {
+        setAllUsers(
+          snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .filter((u) => u.id !== user.id && u.status !== "denied" && u.status !== "pending")
+            .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
+        );
+      }
+    );
+    return () => unsub();
+  }, [db, user?.id]);
 
-  // Load messages for selected user
+  // Listen to private messages
   useEffect(() => {
-    if (!selectedUser || !user?.id) {
-      setMessages([]);
-      return;
-    }
-    if (!db) {
-      console.error('Firestore db is not initialized');
-      return;
-    }
+    if (!db || !privateChatUser || !user?.id) return;
+    const chatId = [user.id, privateChatUser.id].sort().join("_");
+    const unsub = onSnapshot(
+      query(collection(db, "private_chats", chatId, "messages"), orderBy("ts", "asc"), limitToLast(100)),
+      (snap) => {
+        setPrivateMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      }
+    );
+    return () => unsub();
+  }, [db, privateChatUser, user?.id]);
 
-    try {
-      const chatId = [user.id, selectedUser.id].sort().join("_");
-      const messagesRef = collection(db, "private_messages", chatId, "messages");
-      const unsub = onSnapshot(
-        query(messagesRef, orderBy('ts', 'desc'), limitToLast(100)),
-        (snap) => {
-          try {
-            const msgs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-            msgs.sort((a, b) => (a.ts?.seconds || 0) - (b.ts?.seconds || 0));
-            setMessages(msgs);
-          } catch (e) {
-            console.error("Error processing messages snapshot:", e);
-          }
-        },
-        (error) => console.error("Messages listener error:", error)
-      );
-      return () => {
-        try {
-          unsub();
-        } catch (e) {
-          console.error("Error unsubscribing from messages:", e);
-        }
-      };
-    } catch (error) {
-      console.error("Error loading messages:", error);
-      return () => {};
-    }
-  }, [selectedUser, user?.id, db]);
-
-  // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [privateMessages, threadMsg]);
 
-  const sendMessage = async () => {
-    if (!input.trim() || !selectedUser || !user?.id) {
-      return;
-    }
-    if (!db) {
-      console.error('Firestore db is not initialized');
-      return;
-    }
-
-    setSending(true);
-    const chatId = [user.id, selectedUser.id].sort().join("_");
-
-    try {
-      if (!db) throw new Error("Firestore db not available");
-      // Add message
-      await addDoc(
-        collection(db, "private_messages", chatId, "messages"),
-        {
-          from: user.name,
-          uid: user.id,
-          text: input.trim(),
-          ts: serverTimestamp(),
-          time: new Date().toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-          }),
-        }
-      );
-
-      // Update or create chat metadata
-      const chatDocRef = doc(db, "private_chats", chatId);
-      await updateDoc(chatDocRef, {
-        participants: [user.id, selectedUser.id],
-        lastMessage: input.trim(),
-        lastMessageFrom: user.name,
-        lastMessageAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      }).catch(async (err) => {
-        if (err.code === "not-found") {
-          await addDoc(collection(db, "private_chats"), {
-            id: chatId,
-            participants: [user.id, selectedUser.id],
-            participantNames: [user.name, selectedUser.name],
-            lastMessage: input.trim(),
-            lastMessageFrom: user.name,
-            lastMessageAt: serverTimestamp(),
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      });
-
-      setInput("");
-    } catch (err) {
-      console.error("Error sending message:", err);
-    }
-    setSending(false);
+  // Send message
+  const sendPrivateMessage = async () => {
+    if (!db || !privateChatUser || !user?.id || !input.trim()) return;
+    const chatId = [user.id, privateChatUser.id].sort().join("_");
+    const msgData = {
+      from: user.name,
+      uid: user.id,
+      avatar: user.avatar || "",
+      text: input.trim(),
+      ts: serverTimestamp(),
+      replyTo: replyTo ? { id: replyTo.id, from: replyTo.from, text: replyTo.text } : null,
+      threadRoot: threadMsg ? threadMsg.id : null,
+      reactions: {},
+    };
+    await addDoc(collection(db, "private_chats", chatId, "messages"), msgData);
+    setInput("");
+    setReplyTo(null);
+    setThreadMsg(null);
   };
 
-  return (
-    <div className="flex-1 overflow-hidden bg-slate-900 flex flex-col">
-      {/* Header */}
-      <div className="bg-slate-800 border-b border-slate-700/30 px-4 py-3 flex items-center justify-between">
-        <h2 className="font-bold text-xl text-white">Messages</h2>
-        {selectedUser && (
-          <button
-            onClick={() => setSelectedUser(null)}
-            className="p-2 hover:bg-slate-700/50 rounded-lg transition-colors"
-          >
-            <X size={20} className="text-slate-400 hover:text-white" />
-          </button>
-        )}
-      </div>
+  // Delete message
+  const deleteMessage = async (msg) => {
+    if (!db || msg.uid !== user.id) return;
+    const chatId = [user.id, privateChatUser.id].sort().join("_");
+    await deleteDoc(doc(db, "private_chats", chatId, "messages", msg.id));
+  };
 
-      {!selectedUser ? (
-        // User Selection View - Simplified
-        <div className="flex-1 overflow-y-auto p-2">
-          {allUsers.length === 0 ? (
-            <div className="p-4 text-center">
-              <p className="text-slate-400 text-sm">No users available</p>
+  // Add or remove reaction
+  const toggleReaction = async (msg, emoji) => {
+    if (!db) return;
+    const chatId = [user.id, privateChatUser.id].sort().join("_");
+    const reactions = { ...(msg.reactions || {}) };
+    const users = reactions[emoji] || [];
+    if (users.includes(user.id)) {
+      reactions[emoji] = users.filter((u) => u !== user.id);
+      if (reactions[emoji].length === 0) delete reactions[emoji];
+    } else {
+      reactions[emoji] = [...users, user.id];
+    }
+    await updateDoc(doc(db, "private_chats", chatId, "messages", msg.id), { reactions });
+    setShowReactionPicker(null);
+  };
+
+  // Render
+  return (
+    <div className="flex-1 flex flex-col h-full bg-slate-900">
+      {!privateChatUser ? (
+        <div className="flex-1 overflow-y-auto p-4">
+          <h2 className="text-lg font-bold mb-4 text-white">Start a Private Chat</h2>
+          {/* DEBUG OUTPUT */}
+          <div className="mb-4 p-2 bg-slate-800 text-xs text-white rounded">
+            <div><b>user:</b> {JSON.stringify(user)}</div>
+            <div><b>db:</b> {db ? 'OK' : 'null'}</div>
+            <div><b>allUsers:</b> {JSON.stringify(allUsers)}</div>
+          </div>
+          {allUsers.length === 0 && (
+            <div className="text-red-400 mb-2">No users found. Check your Firestore 'users' collection and rules.</div>
+          )}
+          {allUsers.map((u) => (
+            <button
+              key={u.id}
+              onClick={() => setPrivateChatUser(u)}
+              className="flex items-center gap-3 p-3 rounded hover:bg-slate-800 transition-colors w-full text-left mb-2"
+            >
+              <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-sm font-bold">
+                {u.avatar ? <img src={u.avatar} alt={u.name} className="w-full h-full object-cover rounded-full" /> : u.name?.slice(0, 1).toUpperCase() || "U"}
+              </div>
+              <span className="text-white font-medium">{u.name || "User"}</span>
+            </button>
+          ))}
+        </div>
+      ) : threadMsg ? (
+        // Thread view
+        <div className="flex-1 flex flex-col h-full">
+          <div className="flex items-center gap-2 p-3 border-b border-slate-700 bg-slate-800">
+            <button onClick={() => setThreadMsg(null)} className="text-white">Back</button>
+            <span className="text-white font-semibold">Thread</span>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            <div className="bg-slate-700 rounded-lg p-3 mb-2">
+              <div className="font-bold text-white">{threadMsg.from}</div>
+              <div className="text-white">{threadMsg.text}</div>
             </div>
-          ) : (
-            allUsers.map((u) => (
-              <button
-                key={u.id}
-                onClick={() => setSelectedUser(u)}
-                className="w-full flex items-center gap-3 p-3 rounded hover:bg-slate-800 transition-colors text-left focus:outline-none"
-              >
-                <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
-                  {u.avatar ? (
-                    <img
-                      src={u.avatar}
-                      alt={u.name}
-                      className="w-full h-full object-cover rounded-full"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    u.name?.slice(0, 1).toUpperCase() || "U"
+            {privateMessages.filter((m) => m.threadRoot === threadMsg.id).map((m) => (
+              <div key={m.id} className={`flex gap-2 ${m.uid === user?.id ? "justify-end" : "justify-start"}`}>
+                <div className={`max-w-xs ${m.uid === user?.id ? "bg-blue-600 text-white" : "bg-slate-700 text-slate-100"} rounded-lg px-3 py-2`}>
+                  <div className="text-xs opacity-70 mb-1">{m.from}</div>
+                  <div>{m.text}</div>
+                  <div className="flex gap-2 mt-1">
+                    <button onClick={() => setReplyTo(m)} className="text-xs text-blue-300">Reply</button>
+                    {m.uid === user?.id && <button onClick={() => deleteMessage(m)} className="text-xs text-red-400">Delete</button>}
+                    <button onClick={() => setShowReactionPicker(m.id)} className="text-xs text-yellow-400">😊</button>
+                    {showReactionPicker === m.id && (
+                      <div className="absolute bg-white rounded shadow p-1 flex gap-1 z-10">
+                        {["👍","😂","😮","😢","❤️"].map((emoji) => (
+                          <button key={emoji} onClick={() => toggleReaction(m, emoji)}>{emoji}</button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {m.reactions && Object.keys(m.reactions).length > 0 && (
+                    <div className="flex gap-1 mt-1">
+                      {Object.entries(m.reactions).map(([emoji, users]) => (
+                        <span key={emoji} className="text-lg">
+                          {emoji} <span className="text-xs">{users.length}</span>
+                        </span>
+                      ))}
+                    </div>
                   )}
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-slate-100 text-sm font-medium truncate">
-                    {u.name || "User"}
-                  </p>
-                </div>
-              </button>
-            ))
-          )}
-        </div>
-      ) : (
-        // Chat View - Simplified
-        <>
-          {/* Chat Header with Selected User */}
-          <div className="px-4 py-3 border-b border-slate-700/30 bg-slate-900/50 flex items-center justify-between">
-            <p className="text-slate-100 font-semibold text-sm">{selectedUser.name}</p>
-            <button
-              onClick={() => setSelectedUser(null)}
-              className="p-2 hover:bg-slate-700/50 rounded-lg transition-colors"
-            >
-              <X size={20} className="text-slate-400 hover:text-white" />
-            </button>
+              </div>
+            ))}
+            <div ref={bottomRef} />
           </div>
-
-          {/* Messages - Scrollable */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-2">
-            {messages.length === 0 ? (
-              <div className="text-slate-400 text-sm">No messages yet. Start the conversation!</div>
-            ) : (
-              messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`flex ${
-                    msg.uid === user?.id ? "justify-end" : "justify-start"
-                  }`}
-                >
-                  <div
-                    className={`px-3 py-2 rounded-lg text-sm break-words max-w-xs ${
-                      msg.uid === user?.id
-                        ? "bg-blue-600 text-white"
-                        : "bg-slate-700 text-slate-100"
-                    }`}
-                  >
-                    {msg.uid !== user?.id && (
-                      <p className="text-xs opacity-70 mb-1">{msg.from}</p>
-                    )}
-                    <p>{msg.text}</p>
-                    <p className="text-xs opacity-60 mt-1">{msg.time}</p>
-                  </div>
-                </div>
-              ))
+          <div className="p-3 border-t border-slate-700 bg-slate-800 flex gap-2">
+            {replyTo && (
+              <div className="bg-slate-600 text-white rounded px-2 py-1 mr-2 flex items-center">
+                Replying to: {replyTo.text}
+                <button onClick={() => setReplyTo(null)} className="ml-2 text-xs">✕</button>
+              </div>
             )}
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Input Bar */}
-          <div className="px-4 py-3 border-t border-slate-700/30 flex gap-2 items-center bg-slate-900/50 shrink-0">
             <input
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) =>
-                e.key === "Enter" && !e.shiftKey && sendMessage()
-              }
-              placeholder="Type a message..."
-              className="flex-1 px-3 py-2 bg-slate-800 border border-slate-700/50 rounded text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  sendPrivateMessage();
+                }
+              }}
+              placeholder="Type a reply..."
+              className="flex-1 px-3 py-2 rounded bg-slate-700 text-white"
             />
-            <button
-              onClick={sendMessage}
-              disabled={sending || !input.trim()}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm rounded transition-all"
-            >
-              Send
-            </button>
+            <button onClick={sendPrivateMessage} className="bg-blue-600 text-white px-4 py-2 rounded">Send</button>
           </div>
-        </>
+        </div>
+      ) : (
+        // Main private chat view
+        <div className="flex-1 flex flex-col h-full">
+          <div className="flex items-center gap-2 p-3 border-b border-slate-700 bg-slate-800">
+            <button onClick={() => setPrivateChatUser(null)} className="text-white">Back</button>
+            <span className="text-white font-semibold">{privateChatUser.name}</span>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {privateMessages.filter((m) => !m.threadRoot).map((m) => (
+              <div key={m.id} className={`flex gap-2 ${m.uid === user?.id ? "justify-end" : "justify-start"}`}>
+                <div className={`max-w-xs ${m.uid === user?.id ? "bg-blue-600 text-white" : "bg-slate-700 text-slate-100"} rounded-lg px-3 py-2`}>
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="text-xs opacity-70">{m.from}</div>
+                    <div className="flex gap-1 ml-auto">
+                      <button onClick={() => setReplyTo(m)} className="text-xs text-blue-300">Reply</button>
+                      <button onClick={() => setThreadMsg(m)} className="text-xs text-green-400">Thread</button>
+                      {m.uid === user?.id && <button onClick={() => deleteMessage(m)} className="text-xs text-red-400">Delete</button>}
+                      <button onClick={() => setShowReactionPicker(m.id)} className="text-xs text-yellow-400">😊</button>
+                    </div>
+                  </div>
+                  <div>{m.text}</div>
+                  {m.replyTo && (
+                    <div className="text-xs text-blue-200 mt-1 border-l-2 border-blue-400 pl-2">Replying to: {m.replyTo.text}</div>
+                  )}
+                  {m.reactions && Object.keys(m.reactions).length > 0 && (
+                    <div className="flex gap-1 mt-1">
+                      {Object.entries(m.reactions).map(([emoji, users]) => (
+                        <span key={emoji} className="text-lg">
+                          {emoji} <span className="text-xs">{users.length}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {showReactionPicker === m.id && (
+                    <div className="absolute bg-white rounded shadow p-1 flex gap-1 z-10">
+                      {["👍","😂","😮","😢","❤️"].map((emoji) => (
+                        <button key={emoji} onClick={() => toggleReaction(m, emoji)}>{emoji}</button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+            <div ref={bottomRef} />
+          </div>
+          <div className="p-3 border-t border-slate-700 bg-slate-800 flex gap-2">
+            {replyTo && (
+              <div className="bg-slate-600 text-white rounded px-2 py-1 mr-2 flex items-center">
+                Replying to: {replyTo.text}
+                <button onClick={() => setReplyTo(null)} className="ml-2 text-xs">✕</button>
+              </div>
+            )}
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  sendPrivateMessage();
+                }
+              }}
+              placeholder="Type a message..."
+              className="flex-1 px-3 py-2 rounded bg-slate-700 text-white"
+            />
+            <button onClick={sendPrivateMessage} className="bg-blue-600 text-white px-4 py-2 rounded">Send</button>
+          </div>
+        </div>
       )}
     </div>
   );
 }
+

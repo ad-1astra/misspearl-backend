@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import GameCard from "./game-card";
+import InviteGameCard from "./invite-game-card";
 import {
   MessageCircle,
   Users,
@@ -28,6 +30,10 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
   const [showMoments, setShowMoments] = useState(false);
   const [showMusic, setShowMusic] = useState(false);
   const [showChannels, setShowChannels] = useState(false);
+  const [showGame, setShowGame] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
+  const [selectedGame, setSelectedGame] = useState(null);
+  const [invitedUser, setInvitedUser] = useState(null);
 
   useEffect(() => {
     if (!db) return;
@@ -207,6 +213,7 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
                   if (item.id === "music") setShowMusic(true);
                   if (item.id === "openchat") onNavigateToChat();
                   if (item.id === "channels") setShowChannels(true);
+                  if (item.id === "games") setShowInvite(true);
                 }}
                 className={`${item.bgColor} border border-slate-600 rounded-lg p-1.5 sm:p-2 hover:border-slate-500 transition-all active:scale-95 group text-center flex-shrink-0 w-18 sm:w-20`}
               >
@@ -228,6 +235,32 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
       {/* Music Tab */}
       {showMusic && (
         <MusicTab user={user} db={db} onClose={() => setShowMusic(false)} />
+      )}
+
+      {/* Invite Game Card Overlay */}
+      {showInvite && (
+        <InviteGameCard
+          onClose={() => setShowInvite(false)}
+          onStartGame={(gameId, userEmail) => {
+            setSelectedGame(gameId);
+            setInvitedUser(userEmail);
+            setShowInvite(false);
+            setShowGame(true);
+          }}
+        />
+      )}
+
+      {/* Game Card Overlay (single player for now) */}
+      {showGame && (
+        <GameCard
+          onClose={() => {
+            setShowGame(false);
+            setSelectedGame(null);
+            setInvitedUser(null);
+          }}
+          gameId={selectedGame}
+          invitedUser={invitedUser}
+        />
       )}
 
       {/* Channels Tab */}
