@@ -320,10 +320,15 @@
 
 <!-- ── CHARACTER STAGE ── -->
 <div class="face-wrap">
-  <div class="character-stage">
+  <div class="character-stage" id="characterStage">
     <canvas id="visualizer-canvas" width="360" height="360"></canvas>
 
-    <svg id="miss-pearl-svg" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg">
+    <svg id="miss-pearl-svg" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" style="cursor:pointer;">
+      // ── Enable chat panel on AI card tap ──
+      document.getElementById("characterStage").addEventListener("click", function() {
+        if (!chatPanelOpen) toggleChat();
+        document.getElementById("chatInput").focus();
+      });
       <!-- Face base -->
       <circle cx="110" cy="110" r="100" fill="#F8F4EE" stroke="#0A0A0A" stroke-width="3"/>
       <!-- Eyes -->
