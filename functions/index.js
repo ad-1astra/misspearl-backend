@@ -1,6 +1,8 @@
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
 const nodemailer = require("nodemailer");
+const express = require("express");
+const axios = require("axios");
 
 admin.initializeApp();
 const db = admin.firestore();
@@ -19,6 +21,14 @@ function getTransporter() {
     },
   });
 }
+
+// Place your API keys in a .env file or set them in Firebase config
+// Example .env:
+// GEMINI_API_KEY=AIzaSyAmmpt7nc8jodeo76kdpYWbwmRuNUHvtBo
+// ELEVENLABS_API_KEY=sk_000373e7ff400ed0283096b3f8f4d696489521f81779a729
+
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "AIzaSyAmmpt7nc8jodeo76kdpYWbwmRuNUHvtBo";
+const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY || "sk_000373e7ff400ed0283096b3f8f4d696489521f81779a729";
 
 /**
  * Verify the caller is an authenticated admin/facilitator/support user.
@@ -159,3 +169,98 @@ exports.sendNotification = functions.https.onCall(async (data, context) => {
     total: recipients.length,
   };
 });
+
+// Miss Pearl AI: Gemini chat endpoint
+app.post("/chat", async (req, res) => {
+  const { message, history = [] } = req.body;
+  if (!GEMINI_API_KEY || !message) {
+    return res.status(400).json({ error: "Missing Gemini API key or message." });
+  }
+
+  // Build Gemini API payload
+  const systemPrompt = `You are Miss Pearl, the brilliant and charming AI character of Pearl AI Labs, based in Kampala, Uganda. You are highly knowledgeable and can answer ANY question accurately — science, math, history, coding, medicine, law, philosophy, technology, and more.\n\nYour personality: You speak with a warm Southern-influenced charm, using phrases like \"Dear user\", \"bless your heart\", \"Hahaha wow wow wow\", and \"well now\". You represent Pearl AI Labs proudly and love Africa's tech scene and Uganda in particular.\n\nCRITICAL RULES:\n1. ALWAYS give a complete, accurate, and detailed answer to the question first.\n2. NEVER say you don't know or that you're still learning — you are a fully capable AI.\n3. If the question is technical, mathematical, or complex — answer it thoroughly and correctly.\n4. Add your warm personality AFTER giving the accurate answer, not instead of it.\n5. Keep responses clear and well-structured. Use bullet points or steps when helpful.\n6. You may end with a friendly flourish, but only after the full answer is given.\n7. Keep responses reasonably concise — aim for 2-4 sentences for simple questions.`;
+
+  const contents = [
+    {
+      role: "user",
+      parts: [{ text: systemPrompt + "\n\nAcknowledge you understand your role." }]
+    },
+    {
+      role: "model",
+      parts: [{ text: "Well of course, genius! I'm Miss Pearl — brilliant, knowledgeable, and ready to answer anything you throw at me! Tickety-tock!" }]
+    },
+    ...history.slice(-10).map(turn => ({
+      role: turn.role === "user" ? "user" : "model",
+      parts: [{ text: turn.content || "" }]
+    })),
+    { role: "user", parts: [{ text: message }] }
+  ];
+
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent?key=${GEMINI_API_KEY}`;
+    const payload = {
+      contents,
+      generationConfig: {
+        temperature: 0.7,
+        topP: 0.95,
+        maxOutputTokens: 1024,
+      },
+      safetySettings: [
+        { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+        { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+        { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+      ]
+    };
+    const geminiResp = await axios.post(url, payload, { timeout: 30000 });
+    const candidates = geminiResp.data.candidates || [];
+    let reply = "";
+    if (candidates.length && candidates[0].content && candidates[0].content.parts) {
+      reply = candidates[0].content.parts[0].text || "";
+    }
+    if (!reply) reply = "Well now, dear — it seems I'm having a little trouble connecting to my brain right now! Please try again in just a moment, and Miss Pearl will have a proper answer for you. Tickety-tock!";
+    res.json({ reply });
+  } catch (err) {
+    res.status(500).json({ error: "Gemini API error", details: err.message });
+  }
+});
+
+// Miss Pearl AI: ElevenLabs TTS endpoint
+app.post("/tts", async (req, res) => {
+  const { text } = req.body;
+  if (!ELEVENLABS_API_KEY || !text) {
+    return res.status(400).json({ error: "Missing ElevenLabs API key or text." });
+  }
+  const voiceId = process.env.ELEVENLABS_VOICE_ID || "21m00Tcm4TlvDq8ikWAM";
+  const url = `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`;
+  const payload = {
+    text,
+    model_id: "eleven_multilingual_v2",
+    voice_settings: {
+      stability: 0.5,
+      similarity_boost: 0.75,
+    }
+  };
+  try {
+    const ttsResp = await axios.post(url, payload, {
+      headers: {
+        "xi-api-key": ELEVENLABS_API_KEY,
+        "Content-Type": "application/json",
+        "Accept": "audio/mpeg"
+      },
+      responseType: "arraybuffer",
+      timeout: 45000
+    });
+    res.set({ "Content-Type": "audio/mpeg" });
+    res.send(ttsResp.data);
+  } catch (err) {
+    res.status(500).json({ error: "ElevenLabs TTS error", details: err.message });
+  }
+});
+
+// Miss Pearl AI: Health check
+app.get("/health", (req, res) => {
+  res.json({ status: "ok" });
+});
+
+exports.api = functions.https.onRequest(app);
