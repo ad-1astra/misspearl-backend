@@ -32,7 +32,7 @@ export default function MissPearlIframeFullScreen({ onClose }) {
       {/* Iframe */}
       <div className="flex-1 w-full overflow-hidden">
         <iframe
-          src="http://localhost:8000/"
+          src="http://10.180.200.159:8000/"
           className="w-full h-full border-0 min-h-[320px] min-w-[200px] max-h-screen max-w-full"
           title="Miss Pearl AI"
           style={{ minHeight: '320px', minWidth: '200px', maxHeight: '100vh', maxWidth: '100vw' }}
