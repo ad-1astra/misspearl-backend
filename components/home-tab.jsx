@@ -19,13 +19,17 @@ import {
   Wallet,
   QrCode,
 } from "lucide-react";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs, onSnapshot } from "firebase/firestore";
+import CreateGroupModal from "./groups/create-group-modal";
+import GroupChatTab from "./groups/group-chat-tab";
 import MomentsTab from "@/components/moments-tab";
 import MusicTab from "@/components/music-tab";
 import ChannelsTab from "@/components/channels/channels-tab";
 
+
 import GameCard from "./game-card";
 import InviteGameCard from "./invite-game-card";
+import MissPearlIframeFullScreen from "./miss-pearl-iframe-fullscreen";
 
 export default function HomeTab({ user, onNavigateToChat, db }) {
   const [userCount, setUserCount] = useState(1250);
@@ -36,8 +40,37 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
   const [showGame, setShowGame] = useState(false);
   const [gameId, setGameId] = useState(null);
   const [showGameList, setShowGameList] = useState(false);
+  // Miss Pearl AI modal state
+  const [showMissPearlAI, setShowMissPearlAI] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteGameId, setInviteGameId] = useState(null);
+
+  // Group creation and chat state
+  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [allUsers, setAllUsers] = useState([]);
+  const [activeGroupId, setActiveGroupId] = useState(null);
+  const [activeGroupData, setActiveGroupData] = useState(null);
+  // Fetch all users for group creation
+  useEffect(() => {
+    if (!db) return;
+    const unsub = onSnapshot(collection(db, "users"), (snap) => {
+      setAllUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    });
+    return () => unsub();
+  }, [db]);
+
+  // Listen for group data if a group is active
+  useEffect(() => {
+    if (!db || !activeGroupId) return;
+    const unsub = onSnapshot(
+      collection(db, "groups"),
+      (snap) => {
+        const group = snap.docs.find((d) => d.id === activeGroupId);
+        if (group) setActiveGroupData({ id: group.id, ...group.data() });
+      }
+    );
+    return () => unsub();
+  }, [db, activeGroupId]);
 
   useEffect(() => {
     if (!db) return;
@@ -189,6 +222,7 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
         {/* Create Group Card */}
         <button
           className="w-full bg-gradient-to-br from-purple-600/40 to-pink-600/40 border border-purple-500/50 rounded-xl sm:rounded-2xl p-4 sm:p-5 hover:from-purple-600/60 hover:to-pink-600/60 transition-all active:scale-95 group"
+          onClick={() => setShowCreateGroup(true)}
         >
           <div className="flex items-center gap-3 sm:gap-4">
             <Users size={32} className="sm:size-10 text-purple-300 group-hover:scale-110 transition-transform flex-shrink-0" />
@@ -198,6 +232,40 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
             </div>
           </div>
         </button>
+      {/* Create Group Modal */}
+      {showCreateGroup && (
+        <CreateGroupModal
+          db={db}
+          user={user}
+          allUsers={allUsers}
+          onClose={() => setShowCreateGroup(false)}
+          onGroupCreated={(groupId) => {
+            setShowCreateGroup(false);
+            setActiveGroupId(groupId);
+          }}
+        />
+      )}
+
+      {/* Group Chat Tab */}
+      {activeGroupId && activeGroupData && (
+        <div className="fixed inset-0 z-50 flex flex-col md:rounded-2xl md:m-4 md:max-w-2xl md:mx-auto bg-surface">
+          <div className="flex-1 overflow-auto">
+            <GroupChatTab
+              db={db}
+              user={user}
+              groupId={activeGroupId}
+              groupData={activeGroupData}
+              allUsers={allUsers}
+            />
+          </div>
+          <button
+            onClick={() => setActiveGroupId(null)}
+            className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-surface-container hover:bg-surface-container-high transition-all"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
         {/* Network Section Header */}
         <div className="pt-1 sm:pt-2">
@@ -216,9 +284,8 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
                   if (item.id === "music") setShowMusic(true);
                   if (item.id === "openchat") onNavigateToChat();
                   if (item.id === "channels") setShowChannels(true);
-                  if (item.id === "games") {
-                    setShowGameList(true);
-                  }
+                  if (item.id === "games") setShowGameList(true);
+                  if (item.id === "ai") setShowMissPearlAI(true);
                 }}
                 className={`${item.bgColor} border border-slate-600 rounded-lg p-1.5 sm:p-2 hover:border-slate-500 transition-all active:scale-95 group text-center flex-shrink-0 w-18 sm:w-20`}
               >
@@ -229,6 +296,10 @@ export default function HomeTab({ user, onNavigateToChat, db }) {
               </button>
             );
           })}
+              {/* Miss Pearl AI Full Screen */}
+              {showMissPearlAI && (
+                <MissPearlIframeFullScreen onClose={() => setShowMissPearlAI(false)} />
+              )}
         </div>
       </div>
 
